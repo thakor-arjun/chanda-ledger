@@ -89,10 +89,10 @@
 
     <section class="card">
       <h3 style="margin:0 0 10px;">Room Members &amp; Contact (Mistake ho toh call karein)</h3>
-      <form id="profileForm" class="row">
-        <input id="memberNameInput" type="text" placeholder="Aapka Naam" required style="width:210px;" />
-        <input id="memberPhoneInput" type="tel" placeholder="Mobile Number" required style="width:180px;" maxlength="15" />
-        <button class="btn-secondary" type="submit">Save My Contact</button>
+      <form id="profileForm" class="row" style="display:none;">
+        <input id="memberNameInput" type="text" placeholder="Admin / Member Naam" required style="width:210px;" />
+        <input id="memberPhoneInput" type="tel" placeholder="Mobile Number (10 digits)" required style="width:200px;" maxlength="15" />
+        <button class="btn-secondary" type="submit">Save Contact</button>
       </form>
       <div id="membersList" class="members-list"></div>
     </section>
@@ -351,6 +351,7 @@
       el('renameRoomBtn').style.display = owner ? '' : 'none';
       el('deleteRoomBtn').style.display = (owner && activeRoomId) ? '' : 'none';
       el('syncLocalBtn').style.display = (!isLocalRoom && editable && hasLocalBackup()) ? '' : 'none';
+      el('profileForm').style.display = owner ? '' : 'none';
 
       if (activeRoom) {
         el('rolePill').style.display = '';
@@ -571,8 +572,10 @@
     el('profileForm').onsubmit = async (e) => {
       e.preventDefault();
       if (!currentUser || !activeRoomId) return;
+      if (!isOwner()) return alert('Sirf Admin / Room Owner hi member contact edit kar sakta hai.');
+      const targetUid = currentUser.uid;
       const profile = {
-        uid: currentUser.uid,
+        uid: targetUid,
         email: currentUser.email,
         name: el('memberNameInput').value.trim(),
         phone: el('memberPhoneInput').value.trim(),
@@ -580,13 +583,13 @@
       };
       try {
         if (isLocalRoom) {
-          members = [...members.filter(m => m.id !== currentUser.uid), { id: currentUser.uid, ...profile }];
+          members = [...members.filter(m => m.id !== targetUid), { id: targetUid, ...profile }];
           saveLocal(activeRoomId, 'members', members);
           renderMembers();
         } else {
-          await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'members', currentUser.uid), profile, { merge: true });
+          await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'members', targetUid), profile, { merge: true });
         }
-        alert('Aapka naam aur mobile number room mein save ho gaya.');
+        alert('Admin contact room mein save ho gaya.');
       } catch (err) {
         alert('Contact save nahi hua: ' + err.message);
       }
