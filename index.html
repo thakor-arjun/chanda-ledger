@@ -25,6 +25,27 @@
     main { max-width: 1160px; margin: 24px auto; padding: 0 18px; display: grid; gap: 18px; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
+    .login-hero {
+      position: relative;
+      overflow: hidden;
+      background:
+        linear-gradient(180deg, rgba(255, 251, 235, 0.88) 0%, rgba(255, 255, 255, 0.96) 65%),
+        url("./assets/mataji-banner.jpg") center / cover no-repeat;
+    }
+    .mataji-strip {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+      gap: 12px;
+      margin: 18px 0 8px;
+    }
+    .mataji-strip img {
+      width: 100%;
+      height: 160px;
+      object-fit: cover;
+      border-radius: 12px;
+      border: 1px solid #fde68a;
+      background: #fffbeb;
+    }
     .stat-label { font-size: 13px; color: #6b7280; }
     .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
     .stat-sub { font-size: 12px; color: #4b5563; margin-top: 6px; }
@@ -67,12 +88,18 @@
     </div>
   </header>
 
-  <main id="loginGate" class="card" style="text-align:center; padding:40px;">
+  <main id="loginGate" class="card login-hero" style="text-align:center; padding:40px;">
     <h1 style="margin-top:0; font-size:28px;">Chanda Ledger — Mandir &amp; Community Hisab</h1>
     <p style="color:#6b7280; max-width:680px; margin:0 auto 18px;">
       Login ke baad aapka apna Room/Ledger hamesha aapke Google ID ke saath save rahega. Festival chanda, kharcha, balance aur view-only share links ek hi jagah manage karein.
     </p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
+
+    <div class="mataji-strip" aria-label="Mataji Darshan">
+      <img src="./assets/mataji-1.jpg" alt="Mataji Darshan 1" />
+      <img src="./assets/mataji-2.jpg" alt="Mataji Darshan 2" />
+      <img src="./assets/mataji-3.jpg" alt="Mataji Darshan 3" />
+    </div>
 
     <section class="info-grid">
       <div class="card" style="background:#f9fafb;">
