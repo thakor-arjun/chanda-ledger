@@ -68,8 +68,8 @@
             Active Room
             <select id="roomSelect"></select>
           </label>
-          <button id="newRoomBtn" class="btn-secondary" type="button">+ New Room</button>
-          <button id="renameRoomBtn" class="btn-secondary" type="button">Rename Room</button>
+          <button id="newRoomBtn" class="btn-secondary" type="button" style="display:none;">+ New Room</button>
+          <button id="renameRoomBtn" class="btn-secondary" type="button" style="display:none;">Rename Room</button>
           <button id="deleteRoomBtn" class="btn-expense" type="button" style="display:none;">Delete Room</button>
           <button id="syncLocalBtn" class="btn-secondary" type="button" style="display:none;">Sync Local to Cloud</button>
           <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
@@ -348,6 +348,7 @@
 
       el('formsSection').style.display = editable ? '' : 'none';
       el('editorBox').style.display = (owner && !isLocalRoom) ? '' : 'none';
+      el('newRoomBtn').style.display = (owner || editable) ? '' : 'none';
       el('renameRoomBtn').style.display = owner ? '' : 'none';
       el('deleteRoomBtn').style.display = (owner && activeRoomId) ? '' : 'none';
       el('syncLocalBtn').style.display = (!isLocalRoom && editable && hasLocalBackup()) ? '' : 'none';
