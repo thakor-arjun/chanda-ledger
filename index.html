@@ -38,6 +38,12 @@
     .member-del { background: #fee2e2; color: #991b1b; padding: 2px 8px; font-size: 11px; border-radius: 999px; }
     .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
     footer { max-width: 1160px; margin: 0 auto 32px; padding: 0 18px; }
+    .footer-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 13px; }
+    .footer-links a, .footer-links button.link-btn { background: none; color: #b45309; padding: 0; text-decoration: underline; font-weight: 700; }
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-box { background: #fff; border-radius: 16px; max-width: 680px; width: 100%; max-height: 82vh; overflow: auto; padding: 24px; box-shadow: 0 20px 45px rgba(0,0,0,0.25); }
+    .modal-box h3 { margin: 0 0 12px; }
+    .modal-box p, .modal-box li { font-size: 14px; line-height: 1.6; color: #374151; }
   </style>
 </head>
 <body>
@@ -207,8 +213,23 @@
     <div class="card" style="font-size:13px; color:#4b5563;">
       <strong>Support / Problem Report:</strong> Website mein koi problem aati hai toh
       <a href="mailto:athakor00909@gmail.com">athakor00909@gmail.com</a> par mail karein aur solve karayein.
+      <div class="footer-links">
+        <button class="link-btn" type="button" data-policy="privacy">Privacy Policy</button>
+        <button class="link-btn" type="button" data-policy="terms">Terms &amp; Conditions</button>
+        <button class="link-btn" type="button" data-policy="disclaimer">Disclaimer</button>
+      </div>
     </div>
   </footer>
+
+  <div id="policyModal" class="modal-backdrop" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="row" style="justify-content:space-between; margin-bottom:8px;">
+        <h3 id="policyTitle">Policy</h3>
+        <button id="closePolicyBtn" class="btn-secondary btn-sm" type="button">Close</button>
+      </div>
+      <div id="policyBody"></div>
+    </div>
+  </div>
 
   <script type="module">
     const FIREBASE_CONFIG = {
@@ -218,6 +239,37 @@
       storageBucket: "chanda-ledger.firebasestorage.app",
       messagingSenderId: "44084396160",
       appId: "1:44084396160:web:b08c435bbab1e9931a6665"
+    };
+
+    const POLICY_CONTENT = {
+      privacy: {
+        title: 'Privacy Policy',
+        html: `
+          <p><strong>Last updated:</strong> December 2026</p>
+          <p>Chanda Ledger Google Authentication ke zariye login support karta hai. Room owners apne rooms ke chanda, kharcha aur contact entries Firebase Firestore mein store karte hain.</p>
+          <ul>
+            <li>Hum aapka password store nahi karte; login Google ke zariye hota hai.</li>
+            <li>Mobile numbers ko display mein mask kiya jata hai jahan zaroori ho.</li>
+            <li>Advertising partners (jaise Google AdSense) cookies ya browser storage ka istemal relevant ads dikhane ke liye kar sakte hain.</li>
+            <li>Data removal ya privacy sawalon ke liye <a href="mailto:athakor00909@gmail.com">athakor00909@gmail.com</a> par sampark karein.</li>
+          </ul>`
+      },
+      terms: {
+        title: 'Terms & Conditions',
+        html: `
+          <p>Chanda Ledger ka istemal karke aap sahmat hain ki:</p>
+          <ul>
+            <li>Room owners aur editors apne entries ki accuracy ke liye khud zimmedar hain.</li>
+            <li>Koi illegal, abusive ya unauthorized financial data upload na karein.</li>
+            <li>Service availability, rules changes ya room deletions ke liye platform operator zimmedar nahi hoga.</li>
+          </ul>`
+      },
+      disclaimer: {
+        title: 'Disclaimer',
+        html: `
+          <p>Chanda Ledger ek community record-keeping tool hai. Ismein dikhaye gaye totals aur balances user-entered data par depend karte hain.</p>
+          <p>Kisi bhi discrepancy ya technical issue ke liye <a href="mailto:athakor00909@gmail.com">athakor00909@gmail.com</a> par mail karein.</p>`
+      }
     };
 
     const BASE_EVENTS = ['Ganpati', 'Navratri', 'Mandir Nirman'];
@@ -853,6 +905,17 @@
     };
 
     document.addEventListener('click', async (e) => {
+      const policyBtn = e.target.closest('button[data-policy]');
+      if (policyBtn) {
+        const item = POLICY_CONTENT[policyBtn.dataset.policy];
+        if (item) {
+          el('policyTitle').textContent = item.title;
+          el('policyBody').innerHTML = item.html;
+          el('policyModal').style.display = 'flex';
+        }
+        return;
+      }
+
       const delMemberBtn = e.target.closest('button[data-del-member]');
       if (delMemberBtn) {
         if (!isOwner() || !activeRoomId) return alert('Sirf Admin / Room Owner hi contact delete kar sakta hai.');
@@ -933,6 +996,9 @@
         alert('Delete nahi hua: ' + err.message);
       }
     });
+
+    el('closePolicyBtn').onclick = () => { el('policyModal').style.display = 'none'; };
+    el('policyModal').onclick = (e) => { if (e.target === el('policyModal')) el('policyModal').style.display = 'none'; };
 
     el('filterEvent').onchange = render;
     el('filterYear').onchange = render;
