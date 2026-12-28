@@ -33,6 +33,10 @@
     .banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; }
     .pill { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .members-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+    .member-chip { background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+    .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
+    footer { max-width: 1160px; margin: 0 auto 32px; padding: 0 18px; }
   </style>
 </head>
 <body>
@@ -70,11 +74,27 @@
           <button id="syncLocalBtn" class="btn-secondary" type="button" style="display:none;">Sync Local to Cloud</button>
           <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
         </div>
-        <div id="editorBox" class="row" style="display:none;">
-          <input id="editorUidInput" type="text" placeholder="Editor UID paste karein" style="width:220px;" />
-          <button id="addEditorBtn" class="btn-secondary" type="button">Give Edit Rights</button>
-        </div>
       </div>
+
+      <div id="editorBox" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid #e5e7eb;">
+        <div class="row">
+          <input id="editorEmailInput" type="email" placeholder="Editor ka Email ID dalein" style="width:240px;" />
+          <button id="sendOtpBtn" class="btn-secondary" type="button">Send OTP</button>
+          <input id="otpCodeInput" type="text" placeholder="6-digit OTP" style="width:130px; display:none;" maxlength="6" />
+          <button id="verifyOtpBtn" class="btn-primary" type="button" style="display:none;">Verify &amp; Give Edit Rights</button>
+        </div>
+        <div id="otpStatus" class="note">Real email delivery &amp; verification ke liye Cloud Function / email service jodni hogi; abhi invite record save hota hai.</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 10px;">Room Members &amp; Contact (Mistake ho toh call karein)</h3>
+      <form id="profileForm" class="row">
+        <input id="memberNameInput" type="text" placeholder="Aapka Naam" required style="width:210px;" />
+        <input id="memberPhoneInput" type="tel" placeholder="Mobile Number" required style="width:180px;" maxlength="15" />
+        <button class="btn-secondary" type="submit">Save My Contact</button>
+      </form>
+      <div id="membersList" class="members-list"></div>
     </section>
 
     <section class="stats">
@@ -182,6 +202,13 @@
     </section>
   </main>
 
+  <footer>
+    <div class="card" style="font-size:13px; color:#4b5563;">
+      <strong>Support / Problem Report:</strong> Website mein koi problem aati hai toh
+      <a href="mailto:athakor00909@gmail.com">athakor00909@gmail.com</a> par mail karein aur solve karayein.
+    </div>
+  </footer>
+
   <script type="module">
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyBF25MHGoqxDrsn3DueJsZbBhThUnRiPxs",
@@ -204,9 +231,11 @@
     let myRooms = [];
     let donations = [];
     let expenses = [];
+    let members = [];
+    let pendingOtpEmail = '';
     let editingChandaId = null;
     let editingExpenseId = null;
-    let unsubD = null, unsubE = null;
+    let unsubD = null, unsubE = null, unsubM = null;
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -233,12 +262,15 @@
     function canEdit() {
       if (!currentUser) return false;
       if (!activeRoom) return true;
-      return activeRoom.ownerUid === currentUser.uid || (activeRoom.editors || []).includes(currentUser.uid);
+      const email = (currentUser.email || '').toLowerCase();
+      return activeRoom.ownerUid === currentUser.uid
+        || (activeRoom.editors || []).includes(currentUser.uid)
+        || (activeRoom.editorEmails || []).includes(email);
     }
 
     function stopListeners() {
-      [unsubD, unsubE].forEach((fn) => { if (fn) fn(); });
-      unsubD = unsubE = null;
+      [unsubD, unsubE, unsubM].forEach((fn) => { if (fn) fn(); });
+      unsubD = unsubE = unsubM = null;
     }
 
     function showBanner(msg) {
@@ -300,6 +332,16 @@
       return loadLocal(localId, 'donations').length > 0 || loadLocal(localId, 'expenses').length > 0;
     }
 
+    function renderMembers() {
+      if (!members.length) {
+        el('membersList').innerHTML = '<span class="note">Abhi kisi member ka contact save nahi hai.</span>';
+        return;
+      }
+      el('membersList').innerHTML = members.map(m =>
+        `<span class="member-chip"><strong>${esc(m.name || m.email || 'Member')}</strong> • ${esc(m.phone || 'No phone')}</span>`
+      ).join('');
+    }
+
     function render() {
       const owner = isOwner();
       const editable = canEdit();
@@ -315,6 +357,8 @@
         el('rolePill').textContent = isLocalRoom ? 'Local' : owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
         if (!editable) showBanner('Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.');
       }
+
+      renderMembers();
 
       const evAll = [...new Set([...BASE_EVENTS, ...donations.map(x=>x.event), ...expenses.map(x=>x.event)].filter(Boolean))];
       const prevEv = el('filterEvent').value;
@@ -372,6 +416,7 @@
       activeRoomId = roomId;
       donations = [];
       expenses = [];
+      members = [];
       resetChandaEdit();
       resetExpenseEdit();
       isLocalRoom = roomId.startsWith('local-');
@@ -379,9 +424,10 @@
 
       if (isLocalRoom) {
         const found = myRooms.find(r => r.id === roomId);
-        activeRoom = found || { id: roomId, name: 'Default Room', ownerUid: currentUser?.uid, editors: [currentUser?.uid] };
+        activeRoom = found || { id: roomId, name: 'Default Room', ownerUid: currentUser?.uid, editors: [currentUser?.uid], editorEmails: [] };
         donations = loadLocal(roomId, 'donations');
         expenses = loadLocal(roomId, 'expenses');
+        members = loadLocal(roomId, 'members');
         render();
         return;
       }
@@ -413,6 +459,16 @@
         merge();
       }, (err) => showBanner('Expenses sync error: ' + err.message));
 
+      unsubM = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'members'), (s) => {
+        members = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        const mine = members.find(m => m.id === currentUser?.uid);
+        if (mine) {
+          el('memberNameInput').value = mine.name || '';
+          el('memberPhoneInput').value = mine.phone || '';
+        }
+        renderMembers();
+      }, () => {});
+
       render();
     }
 
@@ -430,6 +486,7 @@
             ownerUid: uid,
             ownerEmail: currentUser.email,
             editors: [uid],
+            editorEmails: [(currentUser.email || '').toLowerCase()],
             isPublicView: true,
             createdAt: Date.now()
           });
@@ -451,6 +508,7 @@
           ownerUid: uid,
           ownerEmail: currentUser.email,
           editors: [uid],
+          editorEmails: [],
           isPublicView: false
         }];
         saveLocal(uid, 'rooms', myRooms);
@@ -510,6 +568,82 @@
 
     el('roomSelect').onchange = (e) => subscribeRoom(e.target.value);
 
+    el('profileForm').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!currentUser || !activeRoomId) return;
+      const profile = {
+        uid: currentUser.uid,
+        email: currentUser.email,
+        name: el('memberNameInput').value.trim(),
+        phone: el('memberPhoneInput').value.trim(),
+        updatedAt: Date.now()
+      };
+      try {
+        if (isLocalRoom) {
+          members = [...members.filter(m => m.id !== currentUser.uid), { id: currentUser.uid, ...profile }];
+          saveLocal(activeRoomId, 'members', members);
+          renderMembers();
+        } else {
+          await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'members', currentUser.uid), profile, { merge: true });
+        }
+        alert('Aapka naam aur mobile number room mein save ho gaya.');
+      } catch (err) {
+        alert('Contact save nahi hua: ' + err.message);
+      }
+    };
+
+    el('sendOtpBtn').onclick = async () => {
+      const email = (el('editorEmailInput').value || '').trim().toLowerCase();
+      if (!email || !email.includes('@')) return alert('Sahi Email ID dalein.');
+      if (!isOwner() || isLocalRoom) return;
+      const code = String(Math.floor(100000 + Math.random() * 900000));
+      pendingOtpEmail = email;
+      try {
+        await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'editorInvites', email), {
+          email,
+          otpCode: code,
+          verified: false,
+          createdAt: Date.now(),
+          expiresAt: Date.now() + 10 * 60 * 1000
+        });
+        el('otpCodeInput').style.display = '';
+        el('verifyOtpBtn').style.display = '';
+        el('otpStatus').textContent = `Invite saved for ${email}. (Demo OTP: ${code} — production mein email server se bhejein)`;
+      } catch (err) {
+        alert('OTP invite nahi bana: ' + err.message);
+      }
+    };
+
+    el('verifyOtpBtn').onclick = async () => {
+      if (!pendingOtpEmail || !isOwner() || isLocalRoom) return;
+      const entered = (el('otpCodeInput').value || '').trim();
+      try {
+        const snap = await fs.getDoc(fs.doc(db, 'rooms', activeRoomId, 'editorInvites', pendingOtpEmail));
+        if (!snap.exists()) return alert('Invite nahi mila.');
+        const data = snap.data();
+        if (Date.now() > (data.expiresAt || 0)) return alert('OTP expire ho gaya.');
+        if (entered !== String(data.otpCode || '')) return alert('Galat OTP.');
+
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), {
+          editorEmails: fs.arrayUnion(pendingOtpEmail)
+        });
+        await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'editorInvites', pendingOtpEmail), {
+          verified: true,
+          verifiedAt: Date.now()
+        }, { merge: true });
+
+        el('editorEmailInput').value = '';
+        el('otpCodeInput').value = '';
+        el('otpCodeInput').style.display = 'none';
+        el('verifyOtpBtn').style.display = 'none';
+        el('otpStatus').textContent = `${pendingOtpEmail} verified aur Editor rights mil gaye.`;
+        pendingOtpEmail = '';
+        await subscribeRoom(activeRoomId);
+      } catch (err) {
+        alert('OTP verify nahi hua: ' + err.message);
+      }
+    };
+
     el('newRoomBtn').onclick = async () => {
       const name = prompt('Naye room/mandir ka naam likhein (e.g. Ramdevpir Mandir):');
       if (!name || !name.trim() || !currentUser) return;
@@ -519,6 +653,7 @@
           ownerUid: currentUser.uid,
           ownerEmail: currentUser.email,
           editors: [currentUser.uid],
+          editorEmails: [(currentUser.email || '').toLowerCase()],
           isPublicView: true,
           createdAt: Date.now()
         });
@@ -528,7 +663,7 @@
       } catch (err) {
         const localId = `local-${Date.now()}`;
         const list = loadLocal(currentUser.uid, 'rooms');
-        list.unshift({ id: localId, name: name.trim(), ownerUid: currentUser.uid, editors: [currentUser.uid] });
+        list.unshift({ id: localId, name: name.trim(), ownerUid: currentUser.uid, editors: [currentUser.uid], editorEmails: [] });
         saveLocal(currentUser.uid, 'rooms', list);
         await loadUserRooms(currentUser.uid);
         el('roomSelect').value = localId;
@@ -564,19 +699,19 @@
       if (!activeRoomId) return alert('Pehle koi room select karein.');
       if (!isOwner()) return alert('Sirf room owner hi room delete kar sakta hai.');
       const roomName = activeRoom?.name || activeRoomId;
-      const ok = confirm(`Kya sach mein aap "${roomName}" room delete karna chahte ho?\n\nOK = Yes (Delete)\nCancel = No`);
-      if (!ok) return;
+      if (!confirm(`Kya sach mein aap "${roomName}" room delete karna chahte ho?\n\nOK = Yes (Delete)\nCancel = No`)) return;
 
       stopListeners();
       try {
         if (isLocalRoom) {
           const list = loadLocal(currentUser.uid, 'rooms').filter(r => r.id !== activeRoomId);
           saveLocal(currentUser.uid, 'rooms', list);
-          localStorage.removeItem(localKey(activeRoomId, 'donations'));
-          localStorage.removeItem(localKey(activeRoomId, 'expenses'));
+          ['donations', 'expenses', 'members'].forEach(c => localStorage.removeItem(localKey(activeRoomId, c)));
         } else {
           await deleteSubcollectionDocs(activeRoomId, 'donations');
           await deleteSubcollectionDocs(activeRoomId, 'expenses');
+          await deleteSubcollectionDocs(activeRoomId, 'members');
+          await deleteSubcollectionDocs(activeRoomId, 'editorInvites');
           await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
         }
         activeRoomId = '';
@@ -596,14 +731,8 @@
       const locD = loadLocal(localId, 'donations');
       const locE = loadLocal(localId, 'expenses');
       try {
-        for (const x of locD) {
-          const { id, ...rest } = x;
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), rest);
-        }
-        for (const x of locE) {
-          const { id, ...rest } = x;
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), rest);
-        }
+        for (const x of locD) { const { id, ...rest } = x; await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), rest); }
+        for (const x of locE) { const { id, ...rest } = x; await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), rest); }
         saveLocal(localId, 'donations', []);
         saveLocal(localId, 'expenses', []);
         alert('Local entries cloud room mein sync ho gayin.');
@@ -622,19 +751,6 @@
         alert('View-only link copy ho gaya:\n' + url);
       } catch {
         prompt('Is link ko copy karein:', url);
-      }
-    };
-
-    el('addEditorBtn').onclick = async () => {
-      const uid = el('editorUidInput').value.trim();
-      if (!uid || !isOwner() || isLocalRoom) return;
-      try {
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editors: fs.arrayUnion(uid) });
-        el('editorUidInput').value = '';
-        alert('Editor rights de diye gaye.');
-        await subscribeRoom(activeRoomId);
-      } catch (err) {
-        alert('Editor rights nahi mile: ' + err.message);
       }
     };
 
@@ -664,11 +780,9 @@
       };
       try {
         if (isLocalRoom) {
-          if (editingChandaId) {
-            donations = donations.map(x => x.id === editingChandaId ? { ...x, ...docData } : x);
-          } else {
-            donations = [{ id: 'loc-' + Date.now(), ...docData }, ...donations];
-          }
+          donations = editingChandaId
+            ? donations.map(x => x.id === editingChandaId ? { ...x, ...docData } : x)
+            : [{ id: 'loc-' + Date.now(), ...docData }, ...donations];
           saveLocal(activeRoomId, 'donations', donations);
           render();
         } else if (editingChandaId) {
@@ -699,11 +813,9 @@
       };
       try {
         if (isLocalRoom) {
-          if (editingExpenseId) {
-            expenses = expenses.map(x => x.id === editingExpenseId ? { ...x, ...docData } : x);
-          } else {
-            expenses = [{ id: 'loc-' + Date.now(), ...docData }, ...expenses];
-          }
+          expenses = editingExpenseId
+            ? expenses.map(x => x.id === editingExpenseId ? { ...x, ...docData } : x)
+            : [{ id: 'loc-' + Date.now(), ...docData }, ...expenses];
           saveLocal(activeRoomId, 'expenses', expenses);
           render();
         } else if (editingExpenseId) {
