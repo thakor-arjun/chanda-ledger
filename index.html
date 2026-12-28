@@ -12,13 +12,17 @@
     .auth-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
     button { border: none; border-radius: 999px; padding: 10px 16px; font-weight: 700; cursor: pointer; font-size: 14px; }
     .btn-primary { background: #b45309; color: #fff; }
+    .btn-expense { background: #991b1b; color: #fff; }
     .btn-secondary { background: #e5e7eb; color: #111827; }
-    main { max-width: 1040px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
+    main { max-width: 1080px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
     .stat-label { font-size: 13px; color: #6b7280; }
     .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; color: #0f172a; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    .stat-expense { color: #991b1b; }
+    .stat-balance { color: #166534; }
+    .forms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
     label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #374151; }
     input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #fff; }
     .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 14px; }
@@ -26,6 +30,7 @@
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
     th { font-size: 12px; text-transform: uppercase; color: #6b7280; }
     .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
+    .section-title { margin: 0 0 12px; font-size: 18px; }
   </style>
 </head>
 <body>
@@ -42,54 +47,102 @@
     <section class="stats">
       <div class="card">
         <div class="stat-label">Filtered Total Chanda</div>
-        <div id="totalAmount" class="stat-value">₹0</div>
+        <div id="totalChanda" class="stat-value">₹0</div>
       </div>
       <div class="card">
-        <div class="stat-label">Total Entries</div>
+        <div class="stat-label">Filtered Total Kharcha</div>
+        <div id="totalExpense" class="stat-value stat-expense">₹0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Balance Bacha</div>
+        <div id="netBalance" class="stat-value stat-balance">₹0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Entries (Chanda + Kharcha)</div>
         <div id="totalCount" class="stat-value">0</div>
       </div>
     </section>
 
-    <section class="card">
-      <h2 style="margin:0 0 12px;font-size:18px;">Add Chanda Entry</h2>
-      <form id="chandaForm" class="form-grid">
-        <label>
-          Event
-          <select id="eventInput" required>
-            <option value="Ganpati">Ganpati</option>
-            <option value="Navratri">Navratri</option>
-            <option value="Mandir Nirman">Mandir Nirman</option>
-            <option value="Other">Other</option>
-          </select>
-        </label>
-        <label>
-          Year
-          <input id="yearInput" type="number" min="2000" max="2100" value="2026" required />
-        </label>
-        <label>
-          Donor Name
-          <input id="nameInput" type="text" placeholder="e.g. Ramesh Bhai" required />
-        </label>
-        <label>
-          Mobile Number
-          <input id="phoneInput" type="tel" placeholder="9876543210" maxlength="15" required />
-        </label>
-        <label>
-          Amount (₹)
-          <input id="amountInput" type="number" min="1" step="1" placeholder="1100" required />
-        </label>
-        <label>
-          Payment Mode
-          <select id="modeInput">
-            <option value="UPI">UPI</option>
-            <option value="Cash">Cash</option>
-          </select>
-        </label>
-        <div style="grid-column:1 / -1;">
-          <button class="btn-primary" type="submit">Save Chanda</button>
-        </div>
-      </form>
-      <p class="note">Public table mein mobile number privacy ke liye masked dikhega (e.g. 98XXX-XX210). Real multi-user save ke liye neeche Firebase config jodein.</p>
+    <section class="forms-grid">
+      <div class="card">
+        <h2 class="section-title">Add Chanda Entry</h2>
+        <form id="chandaForm" class="form-grid">
+          <label>
+            Event
+            <select id="eventInput" required>
+              <option value="Ganpati">Ganpati</option>
+              <option value="Navratri">Navratri</option>
+              <option value="Mandir Nirman">Mandir Nirman</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label>
+            Year
+            <input id="yearInput" type="number" min="2000" max="2100" value="2026" required />
+          </label>
+          <label>
+            Donor Name
+            <input id="nameInput" type="text" placeholder="e.g. Ramesh Bhai" required />
+          </label>
+          <label>
+            Mobile Number
+            <input id="phoneInput" type="tel" placeholder="9876543210" maxlength="15" required />
+          </label>
+          <label>
+            Amount (₹)
+            <input id="amountInput" type="number" min="1" step="1" placeholder="1100" required />
+          </label>
+          <label>
+            Payment Mode
+            <select id="modeInput">
+              <option value="UPI">UPI</option>
+              <option value="Cash">Cash</option>
+            </select>
+          </label>
+          <div style="grid-column:1 / -1;">
+            <button class="btn-primary" type="submit">Save Chanda</button>
+          </div>
+        </form>
+        <p class="note">Public table mein mobile number privacy ke liye masked dikhega (e.g. 98XXX-XX210).</p>
+      </div>
+
+      <div class="card">
+        <h2 class="section-title">Add Kharcha Entry</h2>
+        <form id="expenseForm" class="form-grid">
+          <label>
+            Event
+            <select id="expEventInput" required>
+              <option value="Ganpati">Ganpati</option>
+              <option value="Navratri">Navratri</option>
+              <option value="Mandir Nirman">Mandir Nirman</option>
+              <option value="Other">Other</option>
+            </select>
+          </label>
+          <label>
+            Year
+            <input id="expYearInput" type="number" min="2000" max="2100" value="2026" required />
+          </label>
+          <label style="grid-column:1 / -1;">
+            Kharcha Detail / Item
+            <input id="expTitleInput" type="text" placeholder="e.g. Murti lana, Pandal, Prasad" required />
+          </label>
+          <label>
+            Amount (₹)
+            <input id="expAmountInput" type="number" min="1" step="1" placeholder="5000" required />
+          </label>
+          <label>
+            Payment Mode
+            <select id="expModeInput">
+              <option value="Cash">Cash</option>
+              <option value="UPI">UPI</option>
+            </select>
+          </label>
+          <div style="grid-column:1 / -1;">
+            <button class="btn-expense" type="submit">Save Kharcha</button>
+          </div>
+        </form>
+        <p class="note">Har event ka manual kharcha (Murti, Sound, Decoration, etc.) yahan save hoga.</p>
+      </div>
     </section>
 
     <section class="card">
@@ -111,7 +164,9 @@
           </select>
         </label>
       </div>
-      <div style="overflow-x:auto;">
+
+      <h2 class="section-title">Chanda Entries</h2>
+      <div style="overflow-x:auto; margin-bottom:24px;">
         <table>
           <thead>
             <tr>
@@ -124,7 +179,24 @@
               <th>Added By</th>
             </tr>
           </thead>
-          <tbody id="rowsBody"></tbody>
+          <tbody id="chandaBody"></tbody>
+        </table>
+      </div>
+
+      <h2 class="section-title">Kharcha Entries</h2>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>Event</th>
+              <th>Item / Detail</th>
+              <th>Mode</th>
+              <th>Amount</th>
+              <th>Added By</th>
+            </tr>
+          </thead>
+          <tbody id="expenseBody"></tbody>
         </table>
       </div>
     </section>
@@ -140,9 +212,11 @@
       appId: "1:44084396160:web:b08c435bbab1e9931a6665"
     };
 
-    const LOCAL_KEY = 'chanda_demo_entries_v1';
+    const LOCAL_CHANDA_KEY = 'chanda_demo_entries_v1';
+    const LOCAL_EXPENSE_KEY = 'chanda_demo_expenses_v1';
     let currentUser = null;
-    let entries = loadLocal();
+    let donations = loadLocal(LOCAL_CHANDA_KEY);
+    let expenses = loadLocal(LOCAL_EXPENSE_KEY);
     let db = null;
     let auth = null;
     let firestoreMod = null;
@@ -150,20 +224,24 @@
     const loginBtn = document.getElementById('loginBtn');
     const logoutBtn = document.getElementById('logoutBtn');
     const userStatus = document.getElementById('userStatus');
-    const form = document.getElementById('chandaForm');
+    const chandaForm = document.getElementById('chandaForm');
+    const expenseForm = document.getElementById('expenseForm');
     const filterEvent = document.getElementById('filterEvent');
     const filterYear = document.getElementById('filterYear');
-    const rowsBody = document.getElementById('rowsBody');
-    const totalAmountEl = document.getElementById('totalAmount');
+    const chandaBody = document.getElementById('chandaBody');
+    const expenseBody = document.getElementById('expenseBody');
+    const totalChandaEl = document.getElementById('totalChanda');
+    const totalExpenseEl = document.getElementById('totalExpense');
+    const netBalanceEl = document.getElementById('netBalance');
     const totalCountEl = document.getElementById('totalCount');
 
-    function loadLocal() {
-      try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }
+    function loadLocal(key) {
+      try { return JSON.parse(localStorage.getItem(key) || '[]'); }
       catch { return []; }
     }
 
-    function saveLocal(items) {
-      localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+    function saveLocal(key, items) {
+      localStorage.setItem(key, JSON.stringify(items));
     }
 
     function maskPhone(raw) {
@@ -180,7 +258,8 @@
 
     function syncYearOptions() {
       const prev = filterYear.value;
-      const years = [...new Set(entries.map((e) => String(e.year)))].sort((a, b) => b.localeCompare(a));
+      const all = [...donations, ...expenses];
+      const years = [...new Set(all.map((e) => String(e.year)))].sort((a, b) => b.localeCompare(a));
       filterYear.innerHTML = '<option value="ALL">All Years</option>' +
         years.map((y) => `<option value="${y}">${y}</option>`).join('');
       if (years.includes(prev)) filterYear.value = prev;
@@ -190,31 +269,57 @@
       syncYearOptions();
       const ev = filterEvent.value;
       const yr = filterYear.value;
-      const filtered = entries.filter((e) =>
+
+      const filteredDonations = donations.filter((e) =>
         (ev === 'ALL' || e.event === ev) &&
         (yr === 'ALL' || String(e.year) === yr)
       );
 
-      const sum = filtered.reduce((acc, e) => acc + Number(e.amount || 0), 0);
-      totalAmountEl.textContent = `₹${sum.toLocaleString('en-IN')}`;
-      totalCountEl.textContent = String(filtered.length);
+      const filteredExpenses = expenses.filter((e) =>
+        (ev === 'ALL' || e.event === ev) &&
+        (yr === 'ALL' || String(e.year) === yr)
+      );
 
-      if (!filtered.length) {
-        rowsBody.innerHTML = '<tr><td colspan="7">Is filter ke liye koi chanda entry nahi mili.</td></tr>';
-        return;
+      const chandaSum = filteredDonations.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+      const expenseSum = filteredExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+      const balance = chandaSum - expenseSum;
+
+      totalChandaEl.textContent = `₹${chandaSum.toLocaleString('en-IN')}`;
+      totalExpenseEl.textContent = `₹${expenseSum.toLocaleString('en-IN')}`;
+      netBalanceEl.textContent = `${balance < 0 ? '-' : ''}₹${Math.abs(balance).toLocaleString('en-IN')}`;
+      netBalanceEl.style.color = balance < 0 ? '#991b1b' : '#166534';
+      totalCountEl.textContent = String(filteredDonations.length + filteredExpenses.length);
+
+      if (!filteredDonations.length) {
+        chandaBody.innerHTML = '<tr><td colspan="7">Is filter ke liye koi chanda entry nahi mili.</td></tr>';
+      } else {
+        chandaBody.innerHTML = filteredDonations.map((e) => `
+          <tr>
+            <td>${escapeHtml(e.year)}</td>
+            <td>${escapeHtml(e.event)}</td>
+            <td>${escapeHtml(e.donorName)}</td>
+            <td>${escapeHtml(e.phoneMasked)}</td>
+            <td>${escapeHtml(e.mode)}</td>
+            <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
+            <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
+          </tr>
+        `).join('');
       }
 
-      rowsBody.innerHTML = filtered.map((e) => `
-        <tr>
-          <td>${escapeHtml(e.year)}</td>
-          <td>${escapeHtml(e.event)}</td>
-          <td>${escapeHtml(e.donorName)}</td>
-          <td>${escapeHtml(e.phoneMasked)}</td>
-          <td>${escapeHtml(e.mode)}</td>
-          <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
-          <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
-        </tr>
-      `).join('');
+      if (!filteredExpenses.length) {
+        expenseBody.innerHTML = '<tr><td colspan="6">Is filter ke liye koi kharcha entry nahi mili.</td></tr>';
+      } else {
+        expenseBody.innerHTML = filteredExpenses.map((e) => `
+          <tr>
+            <td>${escapeHtml(e.year)}</td>
+            <td>${escapeHtml(e.event)}</td>
+            <td>${escapeHtml(e.title)}</td>
+            <td>${escapeHtml(e.mode)}</td>
+            <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
+            <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
+          </tr>
+        `).join('');
+      }
     }
 
     async function initFirebase() {
@@ -241,29 +346,20 @@
         logoutBtn.style.display = user ? '' : 'none';
       });
 
-      const q = firestoreMod.query(firestoreMod.collection(db, 'donations'), firestoreMod.orderBy('createdAt', 'desc'));
-      firestoreMod.onSnapshot(q, (snap) => {
-        entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const qDonations = firestoreMod.query(firestoreMod.collection(db, 'donations'), firestoreMod.orderBy('createdAt', 'desc'));
+      firestoreMod.onSnapshot(qDonations, (snap) => {
+        donations = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        render();
+      });
+
+      const qExpenses = firestoreMod.query(firestoreMod.collection(db, 'expenses'), firestoreMod.orderBy('createdAt', 'desc'));
+      firestoreMod.onSnapshot(qExpenses, (snap) => {
+        expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
         render();
       });
     }
 
-    if (!FIREBASE_CONFIG) {
-      loginBtn.addEventListener('click', () => {
-        currentUser = { email: 'demo@local', uid: 'demo' };
-        userStatus.textContent = 'Demo Google Login active';
-        loginBtn.style.display = 'none';
-        logoutBtn.style.display = '';
-      });
-      logoutBtn.addEventListener('click', () => {
-        currentUser = null;
-        userStatus.textContent = 'Mode: Demo (localStorage)';
-        loginBtn.style.display = '';
-        logoutBtn.style.display = 'none';
-      });
-    }
-
-    form.addEventListener('submit', async (e) => {
+    chandaForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const entry = {
         event: document.getElementById('eventInput').value,
@@ -283,13 +379,41 @@
         }
         await firestoreMod.addDoc(firestoreMod.collection(db, 'donations'), entry);
       } else {
-        entries.unshift(entry);
-        saveLocal(entries);
+        donations.unshift(entry);
+        saveLocal(LOCAL_CHANDA_KEY, donations);
         render();
       }
 
-      form.reset();
+      chandaForm.reset();
       document.getElementById('yearInput').value = String(entry.year);
+    });
+
+    expenseForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const entry = {
+        event: document.getElementById('expEventInput').value,
+        year: Number(document.getElementById('expYearInput').value),
+        title: document.getElementById('expTitleInput').value.trim(),
+        amount: Number(document.getElementById('expAmountInput').value),
+        mode: document.getElementById('expModeInput').value,
+        addedBy: currentUser?.email || 'Demo User',
+        createdAt: Date.now(),
+      };
+
+      if (FIREBASE_CONFIG && db) {
+        if (!currentUser) {
+          alert('Pehle Google Login karein.');
+          return;
+        }
+        await firestoreMod.addDoc(firestoreMod.collection(db, 'expenses'), entry);
+      } else {
+        expenses.unshift(entry);
+        saveLocal(LOCAL_EXPENSE_KEY, expenses);
+        render();
+      }
+
+      expenseForm.reset();
+      document.getElementById('expYearInput').value = String(entry.year);
     });
 
     filterEvent.addEventListener('change', render);
