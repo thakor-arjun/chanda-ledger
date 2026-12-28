@@ -73,7 +73,7 @@
           <button id="renameRoomBtn" class="btn-secondary" type="button" style="display:none;">Rename Room</button>
           <button id="deleteRoomBtn" class="btn-expense" type="button" style="display:none;">Delete Room</button>
           <button id="syncLocalBtn" class="btn-secondary" type="button" style="display:none;">Sync Local to Cloud</button>
-          <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
+          <button id="copyShareBtn" class="btn-primary" type="button" style="display:none;">Copy View-Only Link</button>
         </div>
       </div>
 
@@ -89,11 +89,11 @@
     </section>
 
     <section class="card">
-      <h3 style="margin:0 0 10px;">Room Members &amp; Contact (Mistake ho toh call karein)</h3>
+      <h3 style="margin:0 0 10px;">Room Contacts (Mistake ho toh call karein)</h3>
       <form id="profileForm" class="row" style="display:none;">
-        <input id="memberNameInput" type="text" placeholder="Admin / Member Naam" required style="width:210px;" />
-        <input id="memberPhoneInput" type="tel" placeholder="Mobile Number (10 digits)" required style="width:200px;" maxlength="15" />
-        <button class="btn-secondary" type="submit">Save Contact</button>
+        <input id="memberNameInput" type="text" placeholder="Naam (e.g. Thakur Bhai)" required style="width:210px;" />
+        <input id="memberPhoneInput" type="tel" placeholder="Mobile Number" required style="width:200px;" maxlength="15" />
+        <button class="btn-secondary" type="submit">+ Add Contact</button>
       </form>
       <div id="membersList" class="members-list"></div>
     </section>
@@ -181,21 +181,21 @@
         <button id="clearDateBtn" class="btn-secondary" type="button">Clear Dates</button>
       </div>
 
-      <h3>Chanda Entries</h3>
+      <h3>Chanda Entries (Kisne Diya)</h3>
       <div style="overflow-x:auto; margin-bottom:24px;">
         <table>
           <thead>
-            <tr><th>Date</th><th>Year</th><th>Event</th><th>Donor</th><th>Mobile</th><th>Mode</th><th>Amount</th><th>Action</th></tr>
+            <tr><th>Date</th><th>Year</th><th>Event</th><th>Donor</th><th>Mobile</th><th>Mode</th><th>Amount</th><th class="action-col">Action</th></tr>
           </thead>
           <tbody id="chandaBody"></tbody>
         </table>
       </div>
 
-      <h3>Kharcha Entries</h3>
+      <h3>Kharcha Entries (Kaha Kharcha Hua)</h3>
       <div style="overflow-x:auto;">
         <table>
           <thead>
-            <tr><th>Date</th><th>Year</th><th>Event</th><th>Item</th><th>Mode</th><th>Amount</th><th>Action</th></tr>
+            <tr><th>Date</th><th>Year</th><th>Event</th><th>Item</th><th>Mode</th><th>Amount</th><th class="action-col">Action</th></tr>
           </thead>
           <tbody id="expenseBody"></tbody>
         </table>
@@ -336,7 +336,7 @@
     function renderMembers() {
       const owner = isOwner();
       if (!members.length) {
-        el('membersList').innerHTML = '<span class="note">Abhi kisi member ka contact save nahi hai.</span>';
+        el('membersList').innerHTML = '<span class="note">Abhi koi contact save nahi hai.</span>';
         return;
       }
       el('membersList').innerHTML = members.map(m => `
@@ -356,13 +356,18 @@
       el('newRoomBtn').style.display = (owner || editable) ? '' : 'none';
       el('renameRoomBtn').style.display = owner ? '' : 'none';
       el('deleteRoomBtn').style.display = (owner && activeRoomId) ? '' : 'none';
+      el('copyShareBtn').style.display = (owner || editable) ? '' : 'none';
       el('syncLocalBtn').style.display = (!isLocalRoom && editable && hasLocalBackup()) ? '' : 'none';
       el('profileForm').style.display = owner ? '' : 'none';
+
+      document.querySelectorAll('.action-col').forEach(th => {
+        th.style.display = editable ? '' : 'none';
+      });
 
       if (activeRoom) {
         el('rolePill').style.display = '';
         el('rolePill').textContent = isLocalRoom ? 'Local' : owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
-        if (!editable) showBanner('Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.');
+        if (!editable) showBanner('View-Only Mode: Aap sirf total balance, kisne chanda diya, kaha kharcha hua aur admin contacts dekh sakte hain.');
       }
 
       renderMembers();
@@ -398,24 +403,26 @@
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.donorName)}</td>
           <td>${esc(x.phoneMasked)}</td><td>${esc(x.mode)}</td>
           <td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${editable ? `
+          ${editable ? `<td>
             <div class="actions">
               <button class="btn-secondary btn-sm" data-edit="donations" data-id="${x.id}">Edit</button>
               <button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>
-            </div>` : '-'}</td>
-        </tr>`).join('') : '<tr><td colspan="8">Koi chanda entry nahi.</td></tr>';
+            </div>
+          </td>` : ''}
+        </tr>`).join('') : `<tr><td colspan="${editable ? 8 : 7}">Koi chanda entry nahi.</td></tr>`;
 
       el('expenseBody').innerHTML = fx.length ? fx.map(x => `
         <tr>
           <td>${esc(entryDate(x) || '-')}</td>
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.title)}</td>
           <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${editable ? `
+          ${editable ? `<td>
             <div class="actions">
               <button class="btn-secondary btn-sm" data-edit="expenses" data-id="${x.id}">Edit</button>
               <button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>
-            </div>` : '-'}</td>
-        </tr>`).join('') : '<tr><td colspan="7">Koi kharcha entry nahi.</td></tr>';
+            </div>
+          </td>` : ''}
+        </tr>`).join('') : `<tr><td colspan="${editable ? 7 : 6}">Koi kharcha entry nahi.</td></tr>`;
     }
 
     function syncRoomOptionName(roomId, name) {
@@ -475,12 +482,7 @@
       }, (err) => showBanner('Expenses sync error: ' + err.message));
 
       unsubM = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'members'), (s) => {
-        members = s.docs.map(d => ({ id: d.id, ...d.data() }));
-        const mine = members.find(m => m.id === currentUser?.uid);
-        if (mine) {
-          el('memberNameInput').value = mine.name || '';
-          el('memberPhoneInput').value = mine.phone || '';
-        }
+        members = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
         renderMembers();
       }, () => {});
 
@@ -591,26 +593,25 @@
     el('profileForm').onsubmit = async (e) => {
       e.preventDefault();
       if (!currentUser || !activeRoomId) return;
-      if (!isOwner()) return alert('Sirf Admin / Room Owner hi member contact edit kar sakta hai.');
-      const targetUid = currentUser.uid;
+      if (!isOwner()) return alert('Sirf Admin / Room Owner hi contact add kar sakta hai.');
+      const contactId = `c_${Date.now()}_${Math.random().toString(36).slice(2,6)}`;
       const profile = {
-        uid: targetUid,
-        email: currentUser.email,
+        addedByUid: currentUser.uid,
         name: el('memberNameInput').value.trim(),
         phone: el('memberPhoneInput').value.trim(),
-        updatedAt: Date.now()
+        createdAt: Date.now()
       };
       try {
         if (isLocalRoom) {
-          members = [...members.filter(m => m.id !== targetUid), { id: targetUid, ...profile }];
+          members = [...members, { id: contactId, ...profile }];
           saveLocal(activeRoomId, 'members', members);
           renderMembers();
         } else {
-          await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'members', targetUid), profile, { merge: true });
+          await fs.setDoc(fs.doc(db, 'rooms', activeRoomId, 'members', contactId), profile);
         }
-        alert('Admin contact room mein save ho gaya.');
+        el('profileForm').reset();
       } catch (err) {
-        alert('Contact save nahi hua: ' + err.message);
+        alert('Contact add nahi hua: ' + err.message);
       }
     };
 
@@ -864,10 +865,6 @@
             renderMembers();
           } else {
             await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', memberId));
-          }
-          if (memberId === currentUser?.uid) {
-            el('memberNameInput').value = '';
-            el('memberPhoneInput').value = '';
           }
         } catch (err) {
           alert('Contact delete nahi hua: ' + err.message);
