@@ -98,7 +98,7 @@
           <label>Mobile Number<input id="phoneInput" type="tel" maxlength="15" placeholder="9876543210" required /></label>
           <label>Amount (₹)<input id="amountInput" type="number" min="1" placeholder="1100" required /></label>
           <label>Mode<select id="modeInput"><option value="UPI">UPI</option><option value="Cash">Cash</option></select></label>
-          <div style="grid-column:1 / -1;"><button class="btn-primary" type="submit">Save Chanda</button></div>
+          <div style="grid-column:1 / -1;"><button id="saveChandaBtn" class="btn-primary" type="submit">Save Chanda</button></div>
         </form>
       </div>
 
@@ -118,7 +118,7 @@
           <label style="grid-column:1 / -1;">Kharcha Detail / Item<input id="expTitleInput" type="text" placeholder="e.g. Murti lana" required /></label>
           <label>Amount (₹)<input id="expAmountInput" type="number" min="1" placeholder="5000" required /></label>
           <label>Mode<select id="expModeInput"><option value="Cash">Cash</option><option value="UPI">UPI</option></select></label>
-          <div style="grid-column:1 / -1;"><button class="btn-expense" type="submit">Save Kharcha</button></div>
+          <div style="grid-column:1 / -1;"><button id="saveExpenseBtn" class="btn-expense" type="submit">Save Kharcha</button></div>
         </form>
       </div>
     </section>
@@ -157,6 +157,7 @@
     let currentUser = null;
     let activeRoomId = sharedRoomId || '';
     let activeRoom = null;
+    let isLocalRoom = false;
     let myRooms = [];
     let donations = [];
     let expenses = [];
@@ -168,6 +169,15 @@
       const d = String(raw || '').replace(/\D/g, '');
       return d.length < 6 ? 'XXXXX' : `${d.slice(0,2)}XXX-XX${d.slice(-3)}`;
     };
+
+    function localKey(roomId, col) { return `chanda_room_${roomId}_${col}`; }
+    function loadLocal(roomId, col) {
+      try { return JSON.parse(localStorage.getItem(localKey(roomId, col)) || '[]'); }
+      catch { return []; }
+    }
+    function saveLocal(roomId, col, items) {
+      localStorage.setItem(localKey(roomId, col), JSON.stringify(items));
+    }
 
     function isOwner() {
       return Boolean(currentUser && activeRoom && activeRoom.ownerUid === currentUser.uid);
@@ -194,7 +204,7 @@
       const editable = canEdit();
 
       el('formsSection').style.display = editable ? '' : 'none';
-      el('editorBox').style.display = owner ? '' : 'none';
+      el('editorBox').style.display = (owner && !isLocalRoom) ? '' : 'none';
       el('renameRoomBtn').style.display = owner ? '' : 'none';
 
       if (activeRoom) {
@@ -247,7 +257,17 @@
       activeRoomId = roomId;
       donations = [];
       expenses = [];
+      isLocalRoom = roomId.startsWith('local-');
       if (!roomId) { render(); return; }
+
+      if (isLocalRoom) {
+        const found = myRooms.find(r => r.id === roomId);
+        activeRoom = found || { id: roomId, name: 'Local Room', ownerUid: currentUser?.uid, editors: [currentUser?.uid] };
+        donations = loadLocal(roomId, 'donations');
+        expenses = loadLocal(roomId, 'expenses');
+        render();
+        return;
+      }
 
       try {
         const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
@@ -290,6 +310,7 @@
 
     async function loadUserRooms(uid) {
       myRooms = [];
+      let firestoreFailed = false;
       try {
         const q = fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', uid));
         const snap = await fs.getDocs(q);
@@ -307,8 +328,23 @@
           myRooms = [{ id: ref.id, name: `${currentUser.email}'s Ledger`, ownerUid: uid, editors: [uid], isPublicView: true }];
         }
       } catch (err) {
+        firestoreFailed = true;
         console.error(err);
-        showBanner('Rooms load nahi ho sake (Firestore Rules check karein): ' + err.message);
+        showBanner('Firestore rooms permission/index issue: ' + err.message + ' (Local fallback room active)');
+      }
+
+      if (firestoreFailed && !myRooms.length) {
+        const localId = `local-${uid.slice(0,8)}`;
+        const savedLocalRooms = loadLocal(uid, 'rooms');
+        myRooms = savedLocalRooms.length ? savedLocalRooms : [{
+          id: localId,
+          name: `${currentUser.email}'s Room (Local)`,
+          ownerUid: uid,
+          ownerEmail: currentUser.email,
+          editors: [uid],
+          isPublicView: false
+        }];
+        saveLocal(uid, 'rooms', myRooms);
       }
 
       const options = [...myRooms];
@@ -316,10 +352,7 @@
         options.unshift({ id: sharedRoomId, name: `Shared Room (${sharedRoomId.slice(0,6)})` });
       }
 
-      el('roomSelect').innerHTML = options.length
-        ? options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('')
-        : '<option value="">No Room (Firestore Rules check karein)</option>';
-
+      el('roomSelect').innerHTML = options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('');
       const target = sharedRoomId || options[0]?.id || '';
       el('roomSelect').value = target;
       await subscribeRoom(target);
@@ -376,7 +409,15 @@
         el('roomSelect').value = ref.id;
         await subscribeRoom(ref.id);
       } catch (err) {
-        alert('Room create nahi ho saka: ' + err.message);
+        const localId = `local-${Date.now()}`;
+        const list = loadLocal(currentUser.uid, 'rooms');
+        const item = { id: localId, name: name.trim(), ownerUid: currentUser.uid, editors: [currentUser.uid] };
+        list.unshift(item);
+        saveLocal(currentUser.uid, 'rooms', list);
+        await loadUserRooms(currentUser.uid);
+        el('roomSelect').value = localId;
+        await subscribeRoom(localId);
+        alert('Cloud room nahi bana (' + err.message + '), local room ban gaya.');
       }
     };
 
@@ -385,6 +426,14 @@
       if (!isOwner()) return alert('Sirf room owner hi naam badal sakta hai.');
       const nextName = prompt('Naya room naam likhein:', activeRoom?.name || '');
       if (!nextName || !nextName.trim()) return;
+      if (isLocalRoom) {
+        const list = loadLocal(currentUser.uid, 'rooms').map(r => r.id === activeRoomId ? { ...r, name: nextName.trim() } : r);
+        saveLocal(currentUser.uid, 'rooms', list);
+        await loadUserRooms(currentUser.uid);
+        el('roomSelect').value = activeRoomId;
+        await subscribeRoom(activeRoomId);
+        return;
+      }
       try {
         await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: nextName.trim() });
         await loadUserRooms(currentUser.uid);
@@ -396,7 +445,8 @@
     };
 
     el('copyShareBtn').onclick = async () => {
-      if (!activeRoomId) return alert('Active Room load nahi hai — pehle room banayein ya select karein.');
+      if (!activeRoomId) return alert('Active Room load nahi hai.');
+      if (isLocalRoom) return alert('Yeh local room hai — view-only link ke liye Firestore rules allow karein.');
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
       try {
         await navigator.clipboard.writeText(url);
@@ -408,11 +458,15 @@
 
     el('addEditorBtn').onclick = async () => {
       const uid = el('editorUidInput').value.trim();
-      if (!uid || !isOwner()) return;
-      await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editors: fs.arrayUnion(uid) });
-      el('editorUidInput').value = '';
-      alert('Editor rights de diye gaye.');
-      await subscribeRoom(activeRoomId);
+      if (!uid || !isOwner() || isLocalRoom) return;
+      try {
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editors: fs.arrayUnion(uid) });
+        el('editorUidInput').value = '';
+        alert('Editor rights de diye gaye.');
+        await subscribeRoom(activeRoomId);
+      } catch (err) {
+        alert('Editor rights nahi mile: ' + err.message);
+      }
     };
 
     const toggleCustom = (sel, wrap) => { wrap.style.display = sel.value === '__ADD_NEW__' ? '' : 'none'; };
@@ -421,9 +475,10 @@
 
     el('chandaForm').onsubmit = async (e) => {
       e.preventDefault();
-      if (!canEdit() || !activeRoomId) return;
+      if (!canEdit()) return alert('Aapko is room mein edit rights nahi hain.');
+      if (!activeRoomId) return alert('Active Room select nahi hai.');
       const ev = el('eventInput').value === '__ADD_NEW__' ? el('customEventInput').value.trim() : el('eventInput').value;
-      await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), {
+      const docData = {
         event: ev,
         year: Number(el('yearInput').value),
         donorName: el('nameInput').value.trim(),
@@ -432,15 +487,29 @@
         mode: el('modeInput').value,
         addedBy: currentUser.email,
         createdAt: Date.now()
-      });
-      e.target.reset();
+      };
+      try {
+        if (isLocalRoom) {
+          const item = { id: 'loc-' + Date.now(), ...docData };
+          donations = [item, ...donations];
+          saveLocal(activeRoomId, 'donations', donations);
+          render();
+        } else {
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), docData);
+        }
+        e.target.reset();
+        el('yearInput').value = String(docData.year);
+      } catch (err) {
+        alert('Chanda save nahi hua: ' + err.message);
+      }
     };
 
     el('expenseForm').onsubmit = async (e) => {
       e.preventDefault();
-      if (!canEdit() || !activeRoomId) return;
+      if (!canEdit()) return alert('Aapko is room mein edit rights nahi hain.');
+      if (!activeRoomId) return alert('Active Room select nahi hai.');
       const ev = el('expEventInput').value === '__ADD_NEW__' ? el('customExpEventInput').value.trim() : el('expEventInput').value;
-      await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), {
+      const docData = {
         event: ev,
         year: Number(el('expYearInput').value),
         title: el('expTitleInput').value.trim(),
@@ -448,14 +517,42 @@
         mode: el('expModeInput').value,
         addedBy: currentUser.email,
         createdAt: Date.now()
-      });
-      e.target.reset();
+      };
+      try {
+        if (isLocalRoom) {
+          const item = { id: 'loc-' + Date.now(), ...docData };
+          expenses = [item, ...expenses];
+          saveLocal(activeRoomId, 'expenses', expenses);
+          render();
+        } else {
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), docData);
+        }
+        e.target.reset();
+        el('expYearInput').value = String(docData.year);
+      } catch (err) {
+        alert('Kharcha save nahi hua: ' + err.message);
+      }
     };
 
     document.addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-del]');
       if (!btn || !canEdit() || !activeRoomId) return;
-      await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, btn.dataset.del, btn.dataset.id));
+      try {
+        if (isLocalRoom) {
+          if (btn.dataset.del === 'donations') {
+            donations = donations.filter(x => x.id !== btn.dataset.id);
+            saveLocal(activeRoomId, 'donations', donations);
+          } else {
+            expenses = expenses.filter(x => x.id !== btn.dataset.id);
+            saveLocal(activeRoomId, 'expenses', expenses);
+          }
+          render();
+        } else {
+          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, btn.dataset.del, btn.dataset.id));
+        }
+      } catch (err) {
+        alert('Delete nahi hua: ' + err.message);
+      }
     });
 
     el('filterEvent').onchange = render;
