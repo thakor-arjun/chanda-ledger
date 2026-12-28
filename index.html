@@ -34,7 +34,8 @@
     .pill { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .actions { display: flex; gap: 6px; flex-wrap: wrap; }
     .members-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .member-chip { background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+    .member-chip { display: inline-flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+    .member-del { background: #fee2e2; color: #991b1b; padding: 2px 8px; font-size: 11px; border-radius: 999px; }
     .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
     footer { max-width: 1160px; margin: 0 auto 32px; padding: 0 18px; }
   </style>
@@ -333,13 +334,17 @@
     }
 
     function renderMembers() {
+      const owner = isOwner();
       if (!members.length) {
         el('membersList').innerHTML = '<span class="note">Abhi kisi member ka contact save nahi hai.</span>';
         return;
       }
-      el('membersList').innerHTML = members.map(m =>
-        `<span class="member-chip"><strong>${esc(m.name || m.email || 'Member')}</strong> • ${esc(m.phone || 'No phone')}</span>`
-      ).join('');
+      el('membersList').innerHTML = members.map(m => `
+        <span class="member-chip">
+          <strong>${esc(m.name || m.email || 'Member')}</strong> • ${esc(m.phone || 'No phone')}
+          ${owner ? `<button class="member-del" type="button" data-del-member="${esc(m.id)}">Delete</button>` : ''}
+        </span>
+      `).join('');
     }
 
     function render() {
@@ -413,6 +418,12 @@
         </tr>`).join('') : '<tr><td colspan="7">Koi kharcha entry nahi.</td></tr>';
     }
 
+    function syncRoomOptionName(roomId, name) {
+      if (!roomId || !name) return;
+      const opt = [...el('roomSelect').options].find(o => o.value === roomId);
+      if (opt) opt.textContent = name;
+    }
+
     async function subscribeRoom(roomId) {
       stopListeners();
       activeRoomId = roomId;
@@ -427,6 +438,7 @@
       if (isLocalRoom) {
         const found = myRooms.find(r => r.id === roomId);
         activeRoom = found || { id: roomId, name: 'Default Room', ownerUid: currentUser?.uid, editors: [currentUser?.uid], editorEmails: [] };
+        syncRoomOptionName(roomId, activeRoom.name);
         donations = loadLocal(roomId, 'donations');
         expenses = loadLocal(roomId, 'expenses');
         members = loadLocal(roomId, 'members');
@@ -437,6 +449,7 @@
       try {
         const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
         activeRoom = snap.exists() ? snap.data() : null;
+        if (activeRoom?.name) syncRoomOptionName(roomId, activeRoom.name);
       } catch (err) {
         console.error(err);
         activeRoom = null;
@@ -518,7 +531,12 @@
 
       const options = [...myRooms];
       if (sharedRoomId && !options.some(r => r.id === sharedRoomId)) {
-        options.unshift({ id: sharedRoomId, name: `Shared Room (${sharedRoomId.slice(0,6)})` });
+        let sharedName = `Shared Room (${sharedRoomId.slice(0,6)})`;
+        try {
+          const sSnap = await fs.getDoc(fs.doc(db, 'rooms', sharedRoomId));
+          if (sSnap.exists() && sSnap.data()?.name) sharedName = sSnap.data().name;
+        } catch {}
+        options.unshift({ id: sharedRoomId, name: sharedName });
       }
 
       el('roomSelect').innerHTML = options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('');
@@ -834,6 +852,29 @@
     };
 
     document.addEventListener('click', async (e) => {
+      const delMemberBtn = e.target.closest('button[data-del-member]');
+      if (delMemberBtn) {
+        if (!isOwner() || !activeRoomId) return alert('Sirf Admin / Room Owner hi contact delete kar sakta hai.');
+        const memberId = delMemberBtn.dataset.delMember;
+        if (!confirm('Kya aap is contact number ko delete karna chahte ho?')) return;
+        try {
+          if (isLocalRoom) {
+            members = members.filter(m => m.id !== memberId);
+            saveLocal(activeRoomId, 'members', members);
+            renderMembers();
+          } else {
+            await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', memberId));
+          }
+          if (memberId === currentUser?.uid) {
+            el('memberNameInput').value = '';
+            el('memberPhoneInput').value = '';
+          }
+        } catch (err) {
+          alert('Contact delete nahi hua: ' + err.message);
+        }
+        return;
+      }
+
       const editBtn = e.target.closest('button[data-edit]');
       if (editBtn && canEdit()) {
         const col = editBtn.dataset.edit;
