@@ -4,6 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chanda Ledger — Rooms</title>
+  <meta name="description" content="Chanda Ledger — Mandir aur community ke chanda, kharcha, balance aur contacts ka transparent live ledger." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://thakor-arjun.github.io/chanda-ledger/" />
+  <meta property="og:title" content="Chanda Ledger — Rooms" />
+  <meta property="og:description" content="Mandir aur community ke chanda, kharcha aur balance ka live ledger." />
+  <meta property="og:type" content="website" />
+  <meta property="og:url" content="https://thakor-arjun.github.io/chanda-ledger/" />
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #111827; }
@@ -37,6 +44,7 @@
     .member-chip { display: inline-flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
     .member-del { background: #fee2e2; color: #991b1b; padding: 2px 8px; font-size: 11px; border-radius: 999px; }
     .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
+    .info-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; text-align: left; margin-top: 20px; }
     footer { max-width: 1160px; margin: 0 auto 32px; padding: 0 18px; }
     .footer-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 10px; font-size: 13px; }
     .footer-links a, .footer-links button.link-btn { background: none; color: #b45309; padding: 0; text-decoration: underline; font-weight: 700; }
@@ -60,9 +68,26 @@
   </header>
 
   <main id="loginGate" class="card" style="text-align:center; padding:40px;">
-    <h2 style="margin-top:0;">Pehle Google Login Karein</h2>
-    <p style="color:#6b7280;">Login ke baad aapka apna Room/Ledger hamesha aapke Google ID ke saath save rahega.</p>
+    <h1 style="margin-top:0; font-size:28px;">Chanda Ledger — Mandir &amp; Community Hisab</h1>
+    <p style="color:#6b7280; max-width:680px; margin:0 auto 18px;">
+      Login ke baad aapka apna Room/Ledger hamesha aapke Google ID ke saath save rahega. Festival chanda, kharcha, balance aur view-only share links ek hi jagah manage karein.
+    </p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
+
+    <section class="info-grid">
+      <div class="card" style="background:#f9fafb;">
+        <h3 style="margin:0 0 8px;">Live Chanda &amp; Kharcha</h3>
+        <p style="margin:0; font-size:13px; color:#4b5563;">Cash aur UPI dono modes ka total chanda, kharcha aur bacha hua balance real-time calculate hota hai.</p>
+      </div>
+      <div class="card" style="background:#f9fafb;">
+        <h3 style="margin:0 0 8px;">View-Only Room Sharing</h3>
+        <p style="margin:0; font-size:13px; color:#4b5563;">Members ko sirf read-only link bhejein taaki wo totals, donor entries aur kharcha dekh sakein bina edit kiye.</p>
+      </div>
+      <div class="card" style="background:#f9fafb;">
+        <h3 style="margin:0 0 8px;">Admin Controls</h3>
+        <p style="margin:0; font-size:13px; color:#4b5563;">Room owner naye rooms bana sakta hai, contacts add/delete kar sakta hai aur trusted editors assign kar sakta hai.</p>
+      </div>
+    </section>
   </main>
 
   <main id="appShell" style="display:none;">
