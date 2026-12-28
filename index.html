@@ -3,208 +3,137 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chanda — Event &amp; Year-wise Donation Tracker</title>
+  <title>Chanda Ledger — Rooms</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #111827; }
-    header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 16px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 14px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
     .brand { font-size: 22px; font-weight: 800; color: #b45309; }
-    .auth-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
-    button { border: none; border-radius: 999px; padding: 10px 16px; font-weight: 700; cursor: pointer; font-size: 14px; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    button { border: none; border-radius: 999px; padding: 9px 15px; font-weight: 700; cursor: pointer; font-size: 13px; }
     .btn-primary { background: #b45309; color: #fff; }
     .btn-expense { background: #991b1b; color: #fff; }
     .btn-secondary { background: #e5e7eb; color: #111827; }
-    main { max-width: 1080px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
+    .btn-sm { padding: 5px 10px; font-size: 12px; }
+    main { max-width: 1120px; margin: 24px auto; padding: 0 18px; display: grid; gap: 18px; }
     .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
     .stat-label { font-size: 13px; color: #6b7280; }
-    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
     .stat-expense { color: #991b1b; }
     .stat-balance { color: #166534; }
     .forms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
     label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #374151; }
-    input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #fff; }
-    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 14px; }
+    input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 9px 12px; font-size: 14px; background: #fff; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
     th { font-size: 12px; text-transform: uppercase; color: #6b7280; }
-    .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
-    .section-title { margin: 0 0 12px; font-size: 18px; }
+    .banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+    .pill { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
   </style>
 </head>
 <body>
   <header>
-    <div class="brand">Chanda Ledger</div>
-    <div class="auth-box">
-      <span id="userStatus">Mode: Demo (localStorage)</span>
+    <div class="row">
+      <div class="brand">Chanda Ledger</div>
+      <span id="rolePill" class="pill" style="display:none;"></span>
+    </div>
+    <div class="row">
+      <span id="userStatus">Login required</span>
       <button id="loginBtn" class="btn-primary" type="button">Google Login</button>
       <button id="logoutBtn" class="btn-secondary" type="button" style="display:none;">Logout</button>
     </div>
   </header>
 
-  <main>
-    <section class="stats">
-      <div class="card">
-        <div class="stat-label">Filtered Total Chanda</div>
-        <div id="totalChanda" class="stat-value">₹0</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Filtered Total Kharcha</div>
-        <div id="totalExpense" class="stat-value stat-expense">₹0</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Balance Bacha</div>
-        <div id="netBalance" class="stat-value stat-balance">₹0</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Total Entries (Chanda + Kharcha)</div>
-        <div id="totalCount" class="stat-value">0</div>
+  <main id="loginGate" class="card" style="text-align:center; padding:40px;">
+    <h2 style="margin-top:0;">Pehle Google Login Karein</h2>
+    <p style="color:#6b7280;">Login ke baad aapka apna Room/Ledger khulega. Aap kisi ko bhi sirf dekhne wala link bhej sakte hain.</p>
+    <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
+  </main>
+
+  <main id="appShell" style="display:none;">
+    <div id="infoBanner" class="banner" style="display:none;"></div>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;">
+        <div class="row">
+          <label style="min-width:220px;">
+            Active Room
+            <select id="roomSelect"></select>
+          </label>
+          <button id="newRoomBtn" class="btn-secondary" type="button">+ New Room</button>
+          <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
+        </div>
+        <div id="editorBox" class="row" style="display:none;">
+          <input id="editorUidInput" type="text" placeholder="Editor UID paste karein" style="width:230px;" />
+          <button id="addEditorBtn" class="btn-secondary" type="button">Give Edit Rights</button>
+        </div>
       </div>
     </section>
 
-    <section class="forms-grid">
+    <section class="stats">
+      <div class="card"><div class="stat-label">Total Chanda</div><div id="totalChanda" class="stat-value">₹0</div></div>
+      <div class="card"><div class="stat-label">Total Kharcha</div><div id="totalExpense" class="stat-value stat-expense">₹0</div></div>
+      <div class="card"><div class="stat-label">Balance Bacha</div><div id="netBalance" class="stat-value stat-balance">₹0</div></div>
+      <div class="card"><div class="stat-label">Entries</div><div id="totalCount" class="stat-value">0</div></div>
+    </section>
+
+    <section id="formsSection" class="forms-grid" style="display:none;">
       <div class="card">
-        <h2 class="section-title">Add Chanda Entry</h2>
+        <h3 style="margin:0 0 12px;">Add Chanda</h3>
         <form id="chandaForm" class="form-grid">
-          <label>
-            Event
-            <select id="eventInput" required>
+          <label>Event
+            <select id="eventInput">
               <option value="Ganpati">Ganpati</option>
               <option value="Navratri">Navratri</option>
               <option value="Mandir Nirman">Mandir Nirman</option>
               <option value="__ADD_NEW__">+ Add New</option>
             </select>
           </label>
-          <label id="customEventWrap" style="display:none;">
-            New Event Name
-            <input id="customEventInput" type="text" placeholder="e.g. Uttarayan, Holi" />
-          </label>
-          <label>
-            Year
-            <input id="yearInput" type="number" min="2000" max="2100" value="2026" required />
-          </label>
-          <label>
-            Donor Name
-            <input id="nameInput" type="text" placeholder="e.g. Ramesh Bhai" required />
-          </label>
-          <label>
-            Mobile Number
-            <input id="phoneInput" type="tel" placeholder="9876543210" maxlength="15" required />
-          </label>
-          <label>
-            Amount (₹)
-            <input id="amountInput" type="number" min="1" step="1" placeholder="1100" required />
-          </label>
-          <label>
-            Payment Mode
-            <select id="modeInput">
-              <option value="UPI">UPI</option>
-              <option value="Cash">Cash</option>
-            </select>
-          </label>
-          <div style="grid-column:1 / -1;">
-            <button class="btn-primary" type="submit">Save Chanda</button>
-          </div>
+          <label id="customEventWrap" style="display:none;">New Event<input id="customEventInput" type="text" /></label>
+          <label>Year<input id="yearInput" type="number" value="2026" required /></label>
+          <label>Donor<input id="nameInput" type="text" required /></label>
+          <label>Mobile<input id="phoneInput" type="tel" maxlength="15" required /></label>
+          <label>Amount (₹)<input id="amountInput" type="number" min="1" required /></label>
+          <label>Mode<select id="modeInput"><option value="UPI">UPI</option><option value="Cash">Cash</option></select></label>
+          <div style="grid-column:1 / -1;"><button class="btn-primary" type="submit">Save Chanda</button></div>
         </form>
-        <p class="note">Public table mein mobile number privacy ke liye masked dikhega (e.g. 98XXX-XX210).</p>
       </div>
 
       <div class="card">
-        <h2 class="section-title">Add Kharcha Entry</h2>
+        <h3 style="margin:0 0 12px;">Add Kharcha</h3>
         <form id="expenseForm" class="form-grid">
-          <label>
-            Event
-            <select id="expEventInput" required>
+          <label>Event
+            <select id="expEventInput">
               <option value="Ganpati">Ganpati</option>
               <option value="Navratri">Navratri</option>
               <option value="Mandir Nirman">Mandir Nirman</option>
               <option value="__ADD_NEW__">+ Add New</option>
             </select>
           </label>
-          <label id="customExpEventWrap" style="display:none;">
-            New Event Name
-            <input id="customExpEventInput" type="text" placeholder="e.g. Uttarayan, Holi" />
-          </label>
-          <label>
-            Year
-            <input id="expYearInput" type="number" min="2000" max="2100" value="2026" required />
-          </label>
-          <label style="grid-column:1 / -1;">
-            Kharcha Detail / Item
-            <input id="expTitleInput" type="text" placeholder="e.g. Murti lana, Pandal, Prasad" required />
-          </label>
-          <label>
-            Amount (₹)
-            <input id="expAmountInput" type="number" min="1" step="1" placeholder="5000" required />
-          </label>
-          <label>
-            Payment Mode
-            <select id="expModeInput">
-              <option value="Cash">Cash</option>
-              <option value="UPI">UPI</option>
-            </select>
-          </label>
-          <div style="grid-column:1 / -1;">
-            <button class="btn-expense" type="submit">Save Kharcha</button>
-          </div>
+          <label id="customExpEventWrap" style="display:none;">New Event<input id="customExpEventInput" type="text" /></label>
+          <label>Year<input id="expYearInput" type="number" value="2026" required /></label>
+          <label style="grid-column:1 / -1;">Item / Detail<input id="expTitleInput" type="text" placeholder="Murti lana" required /></label>
+          <label>Amount (₹)<input id="expAmountInput" type="number" min="1" required /></label>
+          <label>Mode<select id="expModeInput"><option value="Cash">Cash</option><option value="UPI">UPI</option></select></label>
+          <div style="grid-column:1 / -1;"><button class="btn-expense" type="submit">Save Kharcha</button></div>
         </form>
-        <p class="note">Har event ka manual kharcha (Murti, Sound, Decoration, etc.) yahan save hoga.</p>
       </div>
     </section>
 
     <section class="card">
-      <div class="filters">
-        <label>
-          Filter Event
-          <select id="filterEvent">
-            <option value="ALL">All Events</option>
-            <option value="Ganpati">Ganpati</option>
-            <option value="Navratri">Navratri</option>
-            <option value="Mandir Nirman">Mandir Nirman</option>
-          </select>
-        </label>
-        <label>
-          Filter Year
-          <select id="filterYear">
-            <option value="ALL">All Years</option>
-          </select>
-        </label>
+      <div class="row" style="margin-bottom:14px;">
+        <label>Filter Event<select id="filterEvent"><option value="ALL">All Events</option></select></label>
+        <label>Filter Year<select id="filterYear"><option value="ALL">All Years</option></select></label>
       </div>
-
-      <h2 class="section-title">Chanda Entries</h2>
-      <div style="overflow-x:auto; margin-bottom:24px;">
-        <table>
-          <thead>
-            <tr>
-              <th>Year</th>
-              <th>Event</th>
-              <th>Donor</th>
-              <th>Mobile</th>
-              <th>Mode</th>
-              <th>Amount</th>
-              <th>Added By</th>
-            </tr>
-          </thead>
-          <tbody id="chandaBody"></tbody>
-        </table>
+      <h3>Chanda Entries</h3>
+      <div style="overflow-x:auto; margin-bottom:20px;">
+        <table><thead><tr><th>Year</th><th>Event</th><th>Donor</th><th>Mobile</th><th>Mode</th><th>Amount</th><th>Action</th></tr></thead><tbody id="chandaBody"></tbody></table>
       </div>
-
-      <h2 class="section-title">Kharcha Entries</h2>
+      <h3>Kharcha Entries</h3>
       <div style="overflow-x:auto;">
-        <table>
-          <thead>
-            <tr>
-              <th>Year</th>
-              <th>Event</th>
-              <th>Item / Detail</th>
-              <th>Mode</th>
-              <th>Amount</th>
-              <th>Added By</th>
-            </tr>
-          </thead>
-          <tbody id="expenseBody"></tbody>
-        </table>
+        <table><thead><tr><th>Year</th><th>Event</th><th>Item</th><th>Mode</th><th>Amount</th><th>Action</th></tr></thead><tbody id="expenseBody"></tbody></table>
       </div>
     </section>
   </main>
@@ -220,300 +149,252 @@
     };
 
     const BASE_EVENTS = ['Ganpati', 'Navratri', 'Mandir Nirman'];
-    const LOCAL_CHANDA_KEY = 'chanda_demo_entries_v1';
-    const LOCAL_EXPENSE_KEY = 'chanda_demo_expenses_v1';
-    const LOCAL_EVENTS_KEY = 'chanda_custom_events_v1';
+    const params = new URLSearchParams(location.search);
+    const sharedRoomId = params.get('room');
 
+    let app, auth, db, authMod, fs;
     let currentUser = null;
-    let donations = loadLocal(LOCAL_CHANDA_KEY);
-    let expenses = loadLocal(LOCAL_EXPENSE_KEY);
-    let customEvents = loadLocal(LOCAL_EVENTS_KEY);
-    let db = null;
-    let auth = null;
-    let firestoreMod = null;
+    let activeRoomId = sharedRoomId || '';
+    let activeRoom = null;
+    let myRooms = [];
+    let donations = [];
+    let expenses = [];
+    let unsubD = null, unsubE = null;
 
-    const loginBtn = document.getElementById('loginBtn');
-    const logoutBtn = document.getElementById('logoutBtn');
-    const userStatus = document.getElementById('userStatus');
-    const chandaForm = document.getElementById('chandaForm');
-    const expenseForm = document.getElementById('expenseForm');
-    const eventInput = document.getElementById('eventInput');
-    const customEventWrap = document.getElementById('customEventWrap');
-    const customEventInput = document.getElementById('customEventInput');
-    const expEventInput = document.getElementById('expEventInput');
-    const customExpEventWrap = document.getElementById('customExpEventWrap');
-    const customExpEventInput = document.getElementById('customExpEventInput');
-    const filterEvent = document.getElementById('filterEvent');
-    const filterYear = document.getElementById('filterYear');
-    const chandaBody = document.getElementById('chandaBody');
-    const expenseBody = document.getElementById('expenseBody');
-    const totalChandaEl = document.getElementById('totalChanda');
-    const totalExpenseEl = document.getElementById('totalExpense');
-    const netBalanceEl = document.getElementById('netBalance');
-    const totalCountEl = document.getElementById('totalCount');
+    const el = (id) => document.getElementById(id);
+    const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    const maskPhone = (raw) => {
+      const d = String(raw || '').replace(/\D/g, '');
+      return d.length < 6 ? 'XXXXX' : `${d.slice(0,2)}XXX-XX${d.slice(-3)}`;
+    };
 
-    function loadLocal(key) {
-      try { return JSON.parse(localStorage.getItem(key) || '[]'); }
-      catch { return []; }
+    function canEdit() {
+      if (!currentUser || !activeRoom) return false;
+      return activeRoom.ownerUid === currentUser.uid || (activeRoom.editors || []).includes(currentUser.uid);
     }
 
-    function saveLocal(key, items) {
-      localStorage.setItem(key, JSON.stringify(items));
+    function isOwner() {
+      return Boolean(currentUser && activeRoom && activeRoom.ownerUid === currentUser.uid);
     }
 
-    function maskPhone(raw) {
-      const digits = String(raw || '').replace(/\D/g, '');
-      if (digits.length < 6) return 'XXXXX';
-      return `${digits.slice(0, 2)}XXX-XX${digits.slice(-3)}`;
-    }
-
-    function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, (m) => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[m]));
-    }
-
-    function getAllEvents() {
-      const fromData = [...donations, ...expenses].map((e) => e.event).filter(Boolean);
-      return [...new Set([...BASE_EVENTS, ...customEvents, ...fromData])];
-    }
-
-    function syncEventOptions() {
-      const allEvents = getAllEvents();
-
-      const prevChanda = eventInput.value;
-      eventInput.innerHTML =
-        allEvents.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('') +
-        '<option value="__ADD_NEW__">+ Add New</option>';
-      eventInput.value = allEvents.includes(prevChanda) || prevChanda === '__ADD_NEW__' ? prevChanda : allEvents[0];
-
-      const prevExp = expEventInput.value;
-      expEventInput.innerHTML =
-        allEvents.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('') +
-        '<option value="__ADD_NEW__">+ Add New</option>';
-      expEventInput.value = allEvents.includes(prevExp) || prevExp === '__ADD_NEW__' ? prevExp : allEvents[0];
-
-      const prevFilter = filterEvent.value;
-      filterEvent.innerHTML =
-        '<option value="ALL">All Events</option>' +
-        allEvents.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('');
-      if (prevFilter === 'ALL' || allEvents.includes(prevFilter)) filterEvent.value = prevFilter;
-
-      toggleCustomEventFields();
-    }
-
-    function toggleCustomEventFields() {
-      const isChandaNew = eventInput.value === '__ADD_NEW__';
-      customEventWrap.style.display = isChandaNew ? '' : 'none';
-      customEventInput.required = isChandaNew;
-
-      const isExpNew = expEventInput.value === '__ADD_NEW__';
-      customExpEventWrap.style.display = isExpNew ? '' : 'none';
-      customExpEventInput.required = isExpNew;
-    }
-
-    function registerCustomEvent(name) {
-      const clean = String(name || '').trim();
-      if (!clean) return '';
-      if (!BASE_EVENTS.includes(clean) && !customEvents.includes(clean)) {
-        customEvents.push(clean);
-        saveLocal(LOCAL_EVENTS_KEY, customEvents);
-      }
-      return clean;
-    }
-
-    function syncYearOptions() {
-      const prev = filterYear.value;
-      const all = [...donations, ...expenses];
-      const years = [...new Set(all.map((e) => String(e.year)))].sort((a, b) => b.localeCompare(a));
-      filterYear.innerHTML = '<option value="ALL">All Years</option>' +
-        years.map((y) => `<option value="${y}">${y}</option>`).join('');
-      if (years.includes(prev)) filterYear.value = prev;
+    function stopListeners() {
+      if (unsubD) { unsubD(); unsubD = null; }
+      if (unsubE) { unsubE(); unsubE = null; }
     }
 
     function render() {
-      syncEventOptions();
-      syncYearOptions();
-      const ev = filterEvent.value;
-      const yr = filterYear.value;
+      const editable = canEdit();
+      el('formsSection').style.display = editable ? '' : 'none';
+      el('editorBox').style.display = isOwner() ? '' : 'none';
 
-      const filteredDonations = donations.filter((e) =>
-        (ev === 'ALL' || e.event === ev) &&
-        (yr === 'ALL' || String(e.year) === yr)
-      );
-
-      const filteredExpenses = expenses.filter((e) =>
-        (ev === 'ALL' || e.event === ev) &&
-        (yr === 'ALL' || String(e.year) === yr)
-      );
-
-      const chandaSum = filteredDonations.reduce((acc, e) => acc + Number(e.amount || 0), 0);
-      const expenseSum = filteredExpenses.reduce((acc, e) => acc + Number(e.amount || 0), 0);
-      const balance = chandaSum - expenseSum;
-
-      totalChandaEl.textContent = `₹${chandaSum.toLocaleString('en-IN')}`;
-      totalExpenseEl.textContent = `₹${expenseSum.toLocaleString('en-IN')}`;
-      netBalanceEl.textContent = `${balance < 0 ? '-' : ''}₹${Math.abs(balance).toLocaleString('en-IN')}`;
-      netBalanceEl.style.color = balance < 0 ? '#991b1b' : '#166534';
-      totalCountEl.textContent = String(filteredDonations.length + filteredExpenses.length);
-
-      if (!filteredDonations.length) {
-        chandaBody.innerHTML = '<tr><td colspan="7">Is filter ke liye koi chanda entry nahi mili.</td></tr>';
-      } else {
-        chandaBody.innerHTML = filteredDonations.map((e) => `
-          <tr>
-            <td>${escapeHtml(e.year)}</td>
-            <td>${escapeHtml(e.event)}</td>
-            <td>${escapeHtml(e.donorName)}</td>
-            <td>${escapeHtml(e.phoneMasked)}</td>
-            <td>${escapeHtml(e.mode)}</td>
-            <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
-            <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
-          </tr>
-        `).join('');
+      if (activeRoom) {
+        el('rolePill').style.display = '';
+        el('rolePill').textContent = isOwner() ? 'Owner' : editable ? 'Editor' : 'View-Only';
+        el('infoBanner').style.display = editable ? 'none' : '';
+        if (!editable) el('infoBanner').textContent = 'Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.';
       }
 
-      if (!filteredExpenses.length) {
-        expenseBody.innerHTML = '<tr><td colspan="6">Is filter ke liye koi kharcha entry nahi mili.</td></tr>';
-      } else {
-        expenseBody.innerHTML = filteredExpenses.map((e) => `
-          <tr>
-            <td>${escapeHtml(e.year)}</td>
-            <td>${escapeHtml(e.event)}</td>
-            <td>${escapeHtml(e.title)}</td>
-            <td>${escapeHtml(e.mode)}</td>
-            <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
-            <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
-          </tr>
-        `).join('');
+      const evAll = [...new Set([...BASE_EVENTS, ...donations.map(x=>x.event), ...expenses.map(x=>x.event)].filter(Boolean))];
+      const prevEv = el('filterEvent').value;
+      el('filterEvent').innerHTML = '<option value="ALL">All Events</option>' + evAll.map(e => `<option value="${esc(e)}">${esc(e)}</option>`).join('');
+      if (evAll.includes(prevEv)) el('filterEvent').value = prevEv;
+
+      const yrAll = [...new Set([...donations, ...expenses].map(x=>String(x.year)))].sort((a,b)=>b.localeCompare(a));
+      const prevYr = el('filterYear').value;
+      el('filterYear').innerHTML = '<option value="ALL">All Years</option>' + yrAll.map(y => `<option value="${y}">${y}</option>`).join('');
+      if (yrAll.includes(prevYr)) el('filterYear').value = prevYr;
+
+      const fe = el('filterEvent').value, fy = el('filterYear').value;
+      const fd = donations.filter(x => (fe==='ALL'||x.event===fe) && (fy==='ALL'||String(x.year)===fy));
+      const fx = expenses.filter(x => (fe==='ALL'||x.event===fe) && (fy==='ALL'||String(x.year)===fy));
+
+      const dSum = fd.reduce((a,b)=>a+Number(b.amount||0),0);
+      const xSum = fx.reduce((a,b)=>a+Number(b.amount||0),0);
+      const bal = dSum - xSum;
+
+      el('totalChanda').textContent = `₹${dSum.toLocaleString('en-IN')}`;
+      el('totalExpense').textContent = `₹${xSum.toLocaleString('en-IN')}`;
+      el('netBalance').textContent = `${bal<0?'-':''}₹${Math.abs(bal).toLocaleString('en-IN')}`;
+      el('totalCount').textContent = String(fd.length + fx.length);
+
+      el('chandaBody').innerHTML = fd.length ? fd.map(x => `
+        <tr>
+          <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.donorName)}</td>
+          <td>${esc(x.phoneMasked)}</td><td>${esc(x.mode)}</td>
+          <td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
+          <td>${editable ? `<button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>` : '-'}</td>
+        </tr>`).join('') : '<tr><td colspan="7">Koi chanda entry nahi.</td></tr>';
+
+      el('expenseBody').innerHTML = fx.length ? fx.map(x => `
+        <tr>
+          <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.title)}</td>
+          <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
+          <td>${editable ? `<button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>` : '-'}</td>
+        </tr>`).join('') : '<tr><td colspan="6">Koi kharcha entry nahi.</td></tr>';
+    }
+
+    async function subscribeRoom(roomId) {
+      stopListeners();
+      activeRoomId = roomId;
+      const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
+      activeRoom = snap.exists() ? snap.data() : null;
+      if (!activeRoom) { donations = []; expenses = []; render(); return; }
+
+      unsubD = fs.onSnapshot(fs.query(fs.collection(db, 'rooms', roomId, 'donations'), fs.orderBy('createdAt', 'desc')), (s) => {
+        donations = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        render();
+      });
+      unsubE = fs.onSnapshot(fs.query(fs.collection(db, 'rooms', roomId, 'expenses'), fs.orderBy('createdAt', 'desc')), (s) => {
+        expenses = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        render();
+      });
+      render();
+    }
+
+    async function loadUserRooms(uid) {
+      const q = fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', uid));
+      const snap = await fs.getDocs(q);
+      myRooms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+      if (!myRooms.length && !sharedRoomId) {
+        const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
+          name: `${currentUser.email}'s Ledger`,
+          ownerUid: uid,
+          ownerEmail: currentUser.email,
+          editors: [uid],
+          isPublicView: true,
+          createdAt: Date.now()
+        });
+        myRooms = [{ id: ref.id, name: `${currentUser.email}'s Ledger`, ownerUid: uid, editors: [uid], isPublicView: true }];
+      }
+
+      const options = [...myRooms];
+      if (sharedRoomId && !options.some(r => r.id === sharedRoomId)) {
+        options.unshift({ id: sharedRoomId, name: `Shared Room (${sharedRoomId.slice(0,6)})` });
+      }
+
+      el('roomSelect').innerHTML = options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('');
+      const target = sharedRoomId || options[0]?.id;
+      if (target) {
+        el('roomSelect').value = target;
+        await subscribeRoom(target);
       }
     }
 
-    async function initFirebase() {
-      if (!FIREBASE_CONFIG) return;
+    async function init() {
       const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-      const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-      firestoreMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
-
-      const app = initializeApp(FIREBASE_CONFIG);
+      authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+      fs = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+      app = initializeApp(FIREBASE_CONFIG);
       auth = authMod.getAuth(app);
-      db = firestoreMod.getFirestore(app);
+      db = fs.getFirestore(app);
 
-      loginBtn.addEventListener('click', () => {
-        const provider = new authMod.GoogleAuthProvider();
-        authMod.signInWithPopup(auth, provider);
-      });
+      const signIn = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
+      el('loginBtn').onclick = signIn;
+      el('gateLoginBtn').onclick = signIn;
+      el('logoutBtn').onclick = () => authMod.signOut(auth);
 
-      logoutBtn.addEventListener('click', () => authMod.signOut(auth));
-
-      authMod.onAuthStateChanged(auth, (user) => {
+      authMod.onAuthStateChanged(auth, async (user) => {
+        stopListeners();
         currentUser = user;
-        userStatus.textContent = user ? `Signed in: ${user.email}` : 'Sign in to save to cloud';
-        loginBtn.style.display = user ? 'none' : '';
-        logoutBtn.style.display = user ? '' : 'none';
-      });
-
-      const qDonations = firestoreMod.query(firestoreMod.collection(db, 'donations'), firestoreMod.orderBy('createdAt', 'desc'));
-      firestoreMod.onSnapshot(qDonations, (snap) => {
-        donations = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        render();
-      });
-
-      const qExpenses = firestoreMod.query(firestoreMod.collection(db, 'expenses'), firestoreMod.orderBy('createdAt', 'desc'));
-      firestoreMod.onSnapshot(qExpenses, (snap) => {
-        expenses = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
-        render();
+        if (!user) {
+          el('loginGate').style.display = '';
+          el('appShell').style.display = 'none';
+          el('loginBtn').style.display = '';
+          el('logoutBtn').style.display = 'none';
+          el('userStatus').textContent = 'Login required';
+          return;
+        }
+        el('loginGate').style.display = 'none';
+        el('appShell').style.display = '';
+        el('loginBtn').style.display = 'none';
+        el('logoutBtn').style.display = '';
+        el('userStatus').textContent = `${user.email} (UID: ${user.uid.slice(0,8)}...)`;
+        await loadUserRooms(user.uid);
       });
     }
 
-    chandaForm.addEventListener('submit', async (e) => {
+    el('roomSelect').onchange = (e) => subscribeRoom(e.target.value);
+
+    el('newRoomBtn').onclick = async () => {
+      const name = prompt('Naye room/event ledger ka naam likhein:');
+      if (!name || !currentUser) return;
+      const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
+        name: name.trim(),
+        ownerUid: currentUser.uid,
+        ownerEmail: currentUser.email,
+        editors: [currentUser.uid],
+        isPublicView: true,
+        createdAt: Date.now()
+      });
+      await loadUserRooms(currentUser.uid);
+      el('roomSelect').value = ref.id;
+      await subscribeRoom(ref.id);
+    };
+
+    el('copyShareBtn').onclick = async () => {
+      if (!activeRoomId) return;
+      const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
+      await navigator.clipboard.writeText(url);
+      alert('View-only link copy ho gaya:\n' + url);
+    };
+
+    el('addEditorBtn').onclick = async () => {
+      const uid = el('editorUidInput').value.trim();
+      if (!uid || !isOwner()) return;
+      await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editors: fs.arrayUnion(uid) });
+      el('editorUidInput').value = '';
+      alert('Editor rights de diye gaye.');
+      await subscribeRoom(activeRoomId);
+    };
+
+    const toggleCustom = (sel, wrap) => { wrap.style.display = sel.value === '__ADD_NEW__' ? '' : 'none'; };
+    el('eventInput').onchange = () => toggleCustom(el('eventInput'), el('customEventWrap'));
+    el('expEventInput').onchange = () => toggleCustom(el('expEventInput'), el('customExpEventWrap'));
+
+    el('chandaForm').onsubmit = async (e) => {
       e.preventDefault();
-      let selectedEvent = eventInput.value;
-      if (selectedEvent === '__ADD_NEW__') {
-        selectedEvent = registerCustomEvent(customEventInput.value);
-        if (!selectedEvent) {
-          alert('Naya event naam likhein.');
-          return;
-        }
-      }
+      if (!canEdit()) return;
+      const ev = el('eventInput').value === '__ADD_NEW__' ? el('customEventInput').value.trim() : el('eventInput').value;
+      await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), {
+        event: ev,
+        year: Number(el('yearInput').value),
+        donorName: el('nameInput').value.trim(),
+        phoneMasked: maskPhone(el('phoneInput').value),
+        amount: Number(el('amountInput').value),
+        mode: el('modeInput').value,
+        addedBy: currentUser.email,
+        createdAt: Date.now()
+      });
+      e.target.reset();
+    };
 
-      const entry = {
-        event: selectedEvent,
-        year: Number(document.getElementById('yearInput').value),
-        donorName: document.getElementById('nameInput').value.trim(),
-        phoneMasked: maskPhone(document.getElementById('phoneInput').value),
-        amount: Number(document.getElementById('amountInput').value),
-        mode: document.getElementById('modeInput').value,
-        addedBy: currentUser?.email || 'Demo User',
-        createdAt: Date.now(),
-      };
+    el('expenseForm').onsubmit = async (e) => {
+      e.preventDefault();
+      if (!canEdit()) return;
+      const ev = el('expEventInput').value === '__ADD_NEW__' ? el('customExpEventInput').value.trim() : el('expEventInput').value;
+      await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), {
+        event: ev,
+        year: Number(el('expYearInput').value),
+        title: el('expTitleInput').value.trim(),
+        amount: Number(el('expAmountInput').value),
+        mode: el('expModeInput').value,
+        addedBy: currentUser.email,
+        createdAt: Date.now()
+      });
+      e.target.reset();
+    };
 
-      if (FIREBASE_CONFIG && db) {
-        if (!currentUser) {
-          alert('Pehle Google Login karein.');
-          return;
-        }
-        await firestoreMod.addDoc(firestoreMod.collection(db, 'donations'), entry);
-      } else {
-        donations.unshift(entry);
-        saveLocal(LOCAL_CHANDA_KEY, donations);
-        render();
-      }
-
-      chandaForm.reset();
-      document.getElementById('yearInput').value = String(entry.year);
-      syncEventOptions();
-      eventInput.value = selectedEvent;
-      toggleCustomEventFields();
+    document.addEventListener('click', async (e) => {
+      const btn = e.target.closest('button[data-del]');
+      if (!btn || !canEdit()) return;
+      await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, btn.dataset.del, btn.dataset.id));
     });
 
-    expenseForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      let selectedEvent = expEventInput.value;
-      if (selectedEvent === '__ADD_NEW__') {
-        selectedEvent = registerCustomEvent(customExpEventInput.value);
-        if (!selectedEvent) {
-          alert('Naya event naam likhein.');
-          return;
-        }
-      }
+    el('filterEvent').onchange = render;
+    el('filterYear').onchange = render;
 
-      const entry = {
-        event: selectedEvent,
-        year: Number(document.getElementById('expYearInput').value),
-        title: document.getElementById('expTitleInput').value.trim(),
-        amount: Number(document.getElementById('expAmountInput').value),
-        mode: document.getElementById('expModeInput').value,
-        addedBy: currentUser?.email || 'Demo User',
-        createdAt: Date.now(),
-      };
-
-      if (FIREBASE_CONFIG && db) {
-        if (!currentUser) {
-          alert('Pehle Google Login karein.');
-          return;
-        }
-        await firestoreMod.addDoc(firestoreMod.collection(db, 'expenses'), entry);
-      } else {
-        expenses.unshift(entry);
-        saveLocal(LOCAL_EXPENSE_KEY, expenses);
-        render();
-      }
-
-      expenseForm.reset();
-      document.getElementById('expYearInput').value = String(entry.year);
-      syncEventOptions();
-      expEventInput.value = selectedEvent;
-      toggleCustomEventFields();
-    });
-
-    eventInput.addEventListener('change', toggleCustomEventFields);
-    expEventInput.addEventListener('change', toggleCustomEventFields);
-    filterEvent.addEventListener('change', render);
-    filterYear.addEventListener('change', render);
-
-    initFirebase();
-    render();
+    init();
   </script>
 </body>
 </html>
