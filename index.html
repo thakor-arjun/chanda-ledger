@@ -50,7 +50,7 @@
 
   <main id="loginGate" class="card" style="text-align:center; padding:40px;">
     <h2 style="margin-top:0;">Pehle Google Login Karein</h2>
-    <p style="color:#6b7280;">Login ke baad aapka apna Room/Ledger khulega. Aap kisi ko bhi sirf dekhne wala link bhej sakte hain.</p>
+    <p style="color:#6b7280;">Login ke baad aapka apna Room/Ledger hamesha aapke Google ID ke saath save rahega.</p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
   </main>
 
@@ -60,12 +60,13 @@
     <section class="card">
       <div class="row" style="justify-content:space-between;">
         <div class="row">
-          <label style="min-width:220px;">
+          <label style="min-width:240px;">
             Active Room
             <select id="roomSelect"></select>
           </label>
           <button id="newRoomBtn" class="btn-secondary" type="button">+ New Room</button>
           <button id="renameRoomBtn" class="btn-secondary" type="button">Rename Room</button>
+          <button id="syncLocalBtn" class="btn-secondary" type="button" style="display:none;">Sync Local to Cloud</button>
           <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
         </div>
         <div id="editorBox" class="row" style="display:none;">
@@ -204,7 +205,7 @@
     let expenses = [];
     let editingChandaId = null;
     let editingExpenseId = null;
-    let unsubD = null, unsubE = null, unsubLegacyD = null, unsubLegacyE = null;
+    let unsubD = null, unsubE = null;
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -235,13 +236,17 @@
     }
 
     function stopListeners() {
-      [unsubD, unsubE, unsubLegacyD, unsubLegacyE].forEach((fn) => { if (fn) fn(); });
-      unsubD = unsubE = unsubLegacyD = unsubLegacyE = null;
+      [unsubD, unsubE].forEach((fn) => { if (fn) fn(); });
+      unsubD = unsubE = null;
     }
 
     function showBanner(msg) {
       el('infoBanner').style.display = '';
       el('infoBanner').textContent = msg;
+    }
+
+    function hideBanner() {
+      el('infoBanner').style.display = 'none';
     }
 
     function resetChandaEdit() {
@@ -288,6 +293,12 @@
       }, { total: 0, cash: 0, upi: 0 });
     }
 
+    function hasLocalBackup() {
+      if (!currentUser) return false;
+      const localId = `local-${currentUser.uid.slice(0,8)}`;
+      return loadLocal(localId, 'donations').length > 0 || loadLocal(localId, 'expenses').length > 0;
+    }
+
     function render() {
       const owner = isOwner();
       const editable = canEdit();
@@ -295,10 +306,11 @@
       el('formsSection').style.display = editable ? '' : 'none';
       el('editorBox').style.display = (owner && !isLocalRoom) ? '' : 'none';
       el('renameRoomBtn').style.display = owner ? '' : 'none';
+      el('syncLocalBtn').style.display = (!isLocalRoom && editable && hasLocalBackup()) ? '' : 'none';
 
       if (activeRoom) {
         el('rolePill').style.display = '';
-        el('rolePill').textContent = owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
+        el('rolePill').textContent = isLocalRoom ? 'Local' : owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
         if (!editable) showBanner('Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.');
       }
 
@@ -333,7 +345,7 @@
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.donorName)}</td>
           <td>${esc(x.phoneMasked)}</td><td>${esc(x.mode)}</td>
           <td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${(editable && !x._legacy) ? `
+          <td>${editable ? `
             <div class="actions">
               <button class="btn-secondary btn-sm" data-edit="donations" data-id="${x.id}">Edit</button>
               <button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>
@@ -345,7 +357,7 @@
           <td>${esc(entryDate(x) || '-')}</td>
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.title)}</td>
           <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${(editable && !x._legacy) ? `
+          <td>${editable ? `
             <div class="actions">
               <button class="btn-secondary btn-sm" data-edit="expenses" data-id="${x.id}">Edit</button>
               <button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>
@@ -365,7 +377,7 @@
 
       if (isLocalRoom) {
         const found = myRooms.find(r => r.id === roomId);
-        activeRoom = found || { id: roomId, name: 'Local Room', ownerUid: currentUser?.uid, editors: [currentUser?.uid] };
+        activeRoom = found || { id: roomId, name: 'Default Room', ownerUid: currentUser?.uid, editors: [currentUser?.uid] };
         donations = loadLocal(roomId, 'donations');
         expenses = loadLocal(roomId, 'expenses');
         render();
@@ -382,32 +394,23 @@
       }
       if (!activeRoom) { render(); return; }
 
-      let roomD = [], roomE = [], legD = [], legE = [];
+      let roomD = [], roomE = [];
       const merge = () => {
-        donations = [...roomD, ...legD].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-        expenses = [...roomE, ...legE].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+        donations = [...roomD].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+        expenses = [...roomE].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
       };
 
       unsubD = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'donations'), (s) => {
         roomD = s.docs.map(d => ({ id: d.id, ...d.data() }));
         merge();
-      }, () => {});
+      }, (err) => showBanner('Donations sync error: ' + err.message));
+
       unsubE = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'expenses'), (s) => {
         roomE = s.docs.map(d => ({ id: d.id, ...d.data() }));
         merge();
-      }, () => {});
+      }, (err) => showBanner('Expenses sync error: ' + err.message));
 
-      if (isOwner()) {
-        unsubLegacyD = fs.onSnapshot(fs.collection(db, 'donations'), (s) => {
-          legD = s.docs.map(d => ({ id: d.id, ...d.data(), _legacy: true }));
-          merge();
-        }, () => {});
-        unsubLegacyE = fs.onSnapshot(fs.collection(db, 'expenses'), (s) => {
-          legE = s.docs.map(d => ({ id: d.id, ...d.data(), _legacy: true }));
-          merge();
-        }, () => {});
-      }
       render();
     }
 
@@ -421,19 +424,20 @@
 
         if (!myRooms.length && !sharedRoomId) {
           const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
-            name: `${currentUser.email}'s Ledger`,
+            name: 'Default Room',
             ownerUid: uid,
             ownerEmail: currentUser.email,
             editors: [uid],
             isPublicView: true,
             createdAt: Date.now()
           });
-          myRooms = [{ id: ref.id, name: `${currentUser.email}'s Ledger`, ownerUid: uid, editors: [uid], isPublicView: true }];
+          myRooms = [{ id: ref.id, name: 'Default Room', ownerUid: uid, editors: [uid], isPublicView: true }];
         }
+        hideBanner();
       } catch (err) {
         firestoreFailed = true;
         console.error(err);
-        showBanner('Firestore rooms permission/index issue: ' + err.message + ' (Local fallback room active)');
+        showBanner('Firestore rooms permission issue: ' + err.message + ' — Rules publish karke + New Room banayein.');
       }
 
       if (firestoreFailed && !myRooms.length) {
@@ -441,7 +445,7 @@
         const savedLocalRooms = loadLocal(uid, 'rooms');
         myRooms = savedLocalRooms.length ? savedLocalRooms : [{
           id: localId,
-          name: `${currentUser.email}'s Room (Local)`,
+          name: 'Default Room',
           ownerUid: uid,
           ownerEmail: currentUser.email,
           editors: [uid],
@@ -467,6 +471,7 @@
       fs = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
       app = initializeApp(FIREBASE_CONFIG);
       auth = authMod.getAuth(app);
+      await authMod.setPersistence(auth, authMod.browserLocalPersistence);
       db = fs.getFirestore(app);
 
       const signIn = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
@@ -497,8 +502,8 @@
     el('roomSelect').onchange = (e) => subscribeRoom(e.target.value);
 
     el('newRoomBtn').onclick = async () => {
-      const name = prompt('Naye room/event ledger ka naam likhein:');
-      if (!name || !currentUser) return;
+      const name = prompt('Naye room/mandir ka naam likhein (e.g. Ramdevpir Mandir):');
+      if (!name || !name.trim() || !currentUser) return;
       try {
         const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
           name: name.trim(),
@@ -526,7 +531,7 @@
     el('renameRoomBtn').onclick = async () => {
       if (!activeRoomId) return alert('Pehle koi room select karein.');
       if (!isOwner()) return alert('Sirf room owner hi naam badal sakta hai.');
-      const nextName = prompt('Naya room naam likhein:', activeRoom?.name || '');
+      const nextName = prompt('Naya room/mandir naam likhein:', activeRoom?.name || '');
       if (!nextName || !nextName.trim()) return;
       if (isLocalRoom) {
         const list = loadLocal(currentUser.uid, 'rooms').map(r => r.id === activeRoomId ? { ...r, name: nextName.trim() } : r);
@@ -546,9 +551,32 @@
       }
     };
 
+    el('syncLocalBtn').onclick = async () => {
+      if (!currentUser || isLocalRoom || !activeRoomId) return;
+      const localId = `local-${currentUser.uid.slice(0,8)}`;
+      const locD = loadLocal(localId, 'donations');
+      const locE = loadLocal(localId, 'expenses');
+      try {
+        for (const x of locD) {
+          const { id, ...rest } = x;
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), rest);
+        }
+        for (const x of locE) {
+          const { id, ...rest } = x;
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), rest);
+        }
+        saveLocal(localId, 'donations', []);
+        saveLocal(localId, 'expenses', []);
+        alert('Local entries cloud room mein sync ho gayin.');
+        render();
+      } catch (err) {
+        alert('Sync fail: ' + err.message);
+      }
+    };
+
     el('copyShareBtn').onclick = async () => {
       if (!activeRoomId) return alert('Active Room load nahi hai.');
-      if (isLocalRoom) return alert('Yeh local room hai — view-only link ke liye Firestore rules allow karein.');
+      if (isLocalRoom) return alert('Yeh local room hai — view-only link ke liye Firestore rules publish karke cloud room banayein.');
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
       try {
         await navigator.clipboard.writeText(url);
