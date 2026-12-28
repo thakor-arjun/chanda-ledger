@@ -48,7 +48,7 @@
 
   <main id="loginGate" class="card" style="text-align:center; padding:40px;">
     <h2 style="margin-top:0;">Pehle Google Login Karein</h2>
-    <p style="color:#6b7280;">Login ke baad aapka apna Room/Ledger khulega. Aap kisi ko bhi sirf dekhne wala link bhej sakte hain.</p>
+    <p style="color:#6b7280;">Login ke baad aapka Room/Ledger khulega. Aap kisi ko bhi sirf dekhne wala link bhej sakte hain.</p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
   </main>
 
@@ -63,10 +63,11 @@
             <select id="roomSelect"></select>
           </label>
           <button id="newRoomBtn" class="btn-secondary" type="button">+ New Room</button>
+          <button id="renameRoomBtn" class="btn-secondary" type="button" style="display:none;">Rename Room</button>
           <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
         </div>
         <div id="editorBox" class="row" style="display:none;">
-          <input id="editorUidInput" type="text" placeholder="Editor UID paste karein" style="width:230px;" />
+          <input id="editorUidInput" type="text" placeholder="Editor UID paste karein" style="width:220px;" />
           <button id="addEditorBtn" class="btn-secondary" type="button">Give Edit Rights</button>
         </div>
       </div>
@@ -79,9 +80,9 @@
       <div class="card"><div class="stat-label">Entries</div><div id="totalCount" class="stat-value">0</div></div>
     </section>
 
-    <section id="formsSection" class="forms-grid" style="display:none;">
+    <section id="formsSection" class="forms-grid">
       <div class="card">
-        <h3 style="margin:0 0 12px;">Add Chanda</h3>
+        <h3 style="margin:0 0 12px;">Add Chanda Entry</h3>
         <form id="chandaForm" class="form-grid">
           <label>Event
             <select id="eventInput">
@@ -93,16 +94,16 @@
           </label>
           <label id="customEventWrap" style="display:none;">New Event<input id="customEventInput" type="text" /></label>
           <label>Year<input id="yearInput" type="number" value="2026" required /></label>
-          <label>Donor<input id="nameInput" type="text" required /></label>
-          <label>Mobile<input id="phoneInput" type="tel" maxlength="15" required /></label>
-          <label>Amount (₹)<input id="amountInput" type="number" min="1" required /></label>
+          <label>Donor Name<input id="nameInput" type="text" placeholder="e.g. Ramesh Bhai" required /></label>
+          <label>Mobile Number<input id="phoneInput" type="tel" maxlength="15" placeholder="9876543210" required /></label>
+          <label>Amount (₹)<input id="amountInput" type="number" min="1" placeholder="1100" required /></label>
           <label>Mode<select id="modeInput"><option value="UPI">UPI</option><option value="Cash">Cash</option></select></label>
           <div style="grid-column:1 / -1;"><button class="btn-primary" type="submit">Save Chanda</button></div>
         </form>
       </div>
 
       <div class="card">
-        <h3 style="margin:0 0 12px;">Add Kharcha</h3>
+        <h3 style="margin:0 0 12px;">Add Kharcha Entry</h3>
         <form id="expenseForm" class="form-grid">
           <label>Event
             <select id="expEventInput">
@@ -114,8 +115,8 @@
           </label>
           <label id="customExpEventWrap" style="display:none;">New Event<input id="customExpEventInput" type="text" /></label>
           <label>Year<input id="expYearInput" type="number" value="2026" required /></label>
-          <label style="grid-column:1 / -1;">Item / Detail<input id="expTitleInput" type="text" placeholder="Murti lana" required /></label>
-          <label>Amount (₹)<input id="expAmountInput" type="number" min="1" required /></label>
+          <label style="grid-column:1 / -1;">Kharcha Detail / Item<input id="expTitleInput" type="text" placeholder="e.g. Murti lana" required /></label>
+          <label>Amount (₹)<input id="expAmountInput" type="number" min="1" placeholder="5000" required /></label>
           <label>Mode<select id="expModeInput"><option value="Cash">Cash</option><option value="UPI">UPI</option></select></label>
           <div style="grid-column:1 / -1;"><button class="btn-expense" type="submit">Save Kharcha</button></div>
         </form>
@@ -159,7 +160,7 @@
     let myRooms = [];
     let donations = [];
     let expenses = [];
-    let unsubD = null, unsubE = null;
+    let unsubD = null, unsubE = null, unsubLegacyD = null, unsubLegacyE = null;
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -168,28 +169,32 @@
       return d.length < 6 ? 'XXXXX' : `${d.slice(0,2)}XXX-XX${d.slice(-3)}`;
     };
 
-    function canEdit() {
-      if (!currentUser || !activeRoom) return false;
-      return activeRoom.ownerUid === currentUser.uid || (activeRoom.editors || []).includes(currentUser.uid);
-    }
-
     function isOwner() {
       return Boolean(currentUser && activeRoom && activeRoom.ownerUid === currentUser.uid);
     }
 
+    function canEdit() {
+      if (!currentUser) return false;
+      if (!activeRoom) return true;
+      return activeRoom.ownerUid === currentUser.uid || (activeRoom.editors || []).includes(currentUser.uid);
+    }
+
     function stopListeners() {
-      if (unsubD) { unsubD(); unsubD = null; }
-      if (unsubE) { unsubE(); unsubE = null; }
+      [unsubD, unsubE, unsubLegacyD, unsubLegacyE].forEach((fn) => { if (fn) fn(); });
+      unsubD = unsubE = unsubLegacyD = unsubLegacyE = null;
     }
 
     function render() {
+      const owner = isOwner();
       const editable = canEdit();
+
       el('formsSection').style.display = editable ? '' : 'none';
-      el('editorBox').style.display = isOwner() ? '' : 'none';
+      el('editorBox').style.display = owner ? '' : 'none';
+      el('renameRoomBtn').style.display = owner ? '' : 'none';
 
       if (activeRoom) {
         el('rolePill').style.display = '';
-        el('rolePill').textContent = isOwner() ? 'Owner' : editable ? 'Editor' : 'View-Only';
+        el('rolePill').textContent = owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
         el('infoBanner').style.display = editable ? 'none' : '';
         if (!editable) el('infoBanner').textContent = 'Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.';
       }
@@ -222,32 +227,53 @@
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.donorName)}</td>
           <td>${esc(x.phoneMasked)}</td><td>${esc(x.mode)}</td>
           <td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${editable ? `<button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>` : '-'}</td>
+          <td>${(editable && !x._legacy) ? `<button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>` : '-'}</td>
         </tr>`).join('') : '<tr><td colspan="7">Koi chanda entry nahi.</td></tr>';
 
       el('expenseBody').innerHTML = fx.length ? fx.map(x => `
         <tr>
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.title)}</td>
           <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${editable ? `<button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>` : '-'}</td>
+          <td>${(editable && !x._legacy) ? `<button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>` : '-'}</td>
         </tr>`).join('') : '<tr><td colspan="6">Koi kharcha entry nahi.</td></tr>';
     }
 
     async function subscribeRoom(roomId) {
       stopListeners();
       activeRoomId = roomId;
+      donations = [];
+      expenses = [];
+
       const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
       activeRoom = snap.exists() ? snap.data() : null;
-      if (!activeRoom) { donations = []; expenses = []; render(); return; }
+      if (!activeRoom) { render(); return; }
 
-      unsubD = fs.onSnapshot(fs.query(fs.collection(db, 'rooms', roomId, 'donations'), fs.orderBy('createdAt', 'desc')), (s) => {
-        donations = s.docs.map(d => ({ id: d.id, ...d.data() }));
+      let roomD = [], roomE = [], legD = [], legE = [];
+      const merge = () => {
+        donations = [...roomD, ...legD].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+        expenses = [...roomE, ...legE].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
+      };
+
+      unsubD = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'donations'), (s) => {
+        roomD = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        merge();
       });
-      unsubE = fs.onSnapshot(fs.query(fs.collection(db, 'rooms', roomId, 'expenses'), fs.orderBy('createdAt', 'desc')), (s) => {
-        expenses = s.docs.map(d => ({ id: d.id, ...d.data() }));
-        render();
+      unsubE = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'expenses'), (s) => {
+        roomE = s.docs.map(d => ({ id: d.id, ...d.data() }));
+        merge();
       });
+
+      if (isOwner()) {
+        unsubLegacyD = fs.onSnapshot(fs.collection(db, 'donations'), (s) => {
+          legD = s.docs.map(d => ({ id: d.id, ...d.data(), _legacy: true }));
+          merge();
+        }, () => {});
+        unsubLegacyE = fs.onSnapshot(fs.collection(db, 'expenses'), (s) => {
+          legE = s.docs.map(d => ({ id: d.id, ...d.data(), _legacy: true }));
+          merge();
+        }, () => {});
+      }
       render();
     }
 
@@ -332,6 +358,16 @@
       await subscribeRoom(ref.id);
     };
 
+    el('renameRoomBtn').onclick = async () => {
+      if (!isOwner() || !activeRoomId) return;
+      const nextName = prompt('Naya room naam likhein:', activeRoom?.name || '');
+      if (!nextName || !nextName.trim()) return;
+      await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: nextName.trim() });
+      await loadUserRooms(currentUser.uid);
+      el('roomSelect').value = activeRoomId;
+      await subscribeRoom(activeRoomId);
+    };
+
     el('copyShareBtn').onclick = async () => {
       if (!activeRoomId) return;
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
@@ -354,7 +390,7 @@
 
     el('chandaForm').onsubmit = async (e) => {
       e.preventDefault();
-      if (!canEdit()) return;
+      if (!canEdit() || !activeRoomId) return;
       const ev = el('eventInput').value === '__ADD_NEW__' ? el('customEventInput').value.trim() : el('eventInput').value;
       await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), {
         event: ev,
@@ -371,7 +407,7 @@
 
     el('expenseForm').onsubmit = async (e) => {
       e.preventDefault();
-      if (!canEdit()) return;
+      if (!canEdit() || !activeRoomId) return;
       const ev = el('expEventInput').value === '__ADD_NEW__' ? el('customExpEventInput').value.trim() : el('expEventInput').value;
       await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), {
         event: ev,
@@ -387,7 +423,7 @@
 
     document.addEventListener('click', async (e) => {
       const btn = e.target.closest('button[data-del]');
-      if (!btn || !canEdit()) return;
+      if (!btn || !canEdit() || !activeRoomId) return;
       await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, btn.dataset.del, btn.dataset.id));
     });
 
