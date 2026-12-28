@@ -66,6 +66,7 @@
           </label>
           <button id="newRoomBtn" class="btn-secondary" type="button">+ New Room</button>
           <button id="renameRoomBtn" class="btn-secondary" type="button">Rename Room</button>
+          <button id="deleteRoomBtn" class="btn-expense" type="button" style="display:none;">Delete Room</button>
           <button id="syncLocalBtn" class="btn-secondary" type="button" style="display:none;">Sync Local to Cloud</button>
           <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
         </div>
@@ -306,6 +307,7 @@
       el('formsSection').style.display = editable ? '' : 'none';
       el('editorBox').style.display = (owner && !isLocalRoom) ? '' : 'none';
       el('renameRoomBtn').style.display = owner ? '' : 'none';
+      el('deleteRoomBtn').style.display = (owner && activeRoomId) ? '' : 'none';
       el('syncLocalBtn').style.display = (!isLocalRoom && editable && hasLocalBackup()) ? '' : 'none';
 
       if (activeRoom) {
@@ -465,6 +467,13 @@
       await subscribeRoom(target);
     }
 
+    async function deleteSubcollectionDocs(roomId, subCol) {
+      const snap = await fs.getDocs(fs.collection(db, 'rooms', roomId, subCol));
+      for (const d of snap.docs) {
+        await fs.deleteDoc(d.ref);
+      }
+    }
+
     async function init() {
       const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
       authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
@@ -548,6 +557,36 @@
         await subscribeRoom(activeRoomId);
       } catch (err) {
         alert('Room rename nahi ho saka: ' + err.message);
+      }
+    };
+
+    el('deleteRoomBtn').onclick = async () => {
+      if (!activeRoomId) return alert('Pehle koi room select karein.');
+      if (!isOwner()) return alert('Sirf room owner hi room delete kar sakta hai.');
+      const roomName = activeRoom?.name || activeRoomId;
+      const ok = confirm(`Kya sach mein aap "${roomName}" room delete karna chahte ho?\n\nOK = Yes (Delete)\nCancel = No`);
+      if (!ok) return;
+
+      stopListeners();
+      try {
+        if (isLocalRoom) {
+          const list = loadLocal(currentUser.uid, 'rooms').filter(r => r.id !== activeRoomId);
+          saveLocal(currentUser.uid, 'rooms', list);
+          localStorage.removeItem(localKey(activeRoomId, 'donations'));
+          localStorage.removeItem(localKey(activeRoomId, 'expenses'));
+        } else {
+          await deleteSubcollectionDocs(activeRoomId, 'donations');
+          await deleteSubcollectionDocs(activeRoomId, 'expenses');
+          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
+        }
+        activeRoomId = '';
+        activeRoom = null;
+        if (sharedRoomId) history.replaceState({}, '', location.pathname);
+        await loadUserRooms(currentUser.uid);
+        alert(`"${roomName}" room delete ho gaya.`);
+      } catch (err) {
+        alert('Room delete nahi hua: ' + err.message);
+        await subscribeRoom(activeRoomId);
       }
     };
 
@@ -722,6 +761,7 @@
 
       const delBtn = e.target.closest('button[data-del]');
       if (!delBtn || !canEdit() || !activeRoomId) return;
+      if (!confirm('Kya sach mein aap is entry ko delete karna chahte ho?')) return;
       try {
         if (isLocalRoom) {
           if (delBtn.dataset.del === 'donations') {
