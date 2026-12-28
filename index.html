@@ -15,15 +15,16 @@
     .btn-expense { background: #991b1b; color: #fff; }
     .btn-secondary { background: #e5e7eb; color: #111827; }
     .btn-sm { padding: 5px 10px; font-size: 12px; }
-    main { max-width: 1120px; margin: 24px auto; padding: 0 18px; display: grid; gap: 18px; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    main { max-width: 1160px; margin: 24px auto; padding: 0 18px; display: grid; gap: 18px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
     .stat-label { font-size: 13px; color: #6b7280; }
     .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
+    .stat-sub { font-size: 12px; color: #4b5563; margin-top: 6px; }
     .stat-expense { color: #991b1b; }
     .stat-balance { color: #166534; }
     .forms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(165px, 1fr)); gap: 12px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
     label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #374151; }
     input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 9px 12px; font-size: 14px; background: #fff; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -31,6 +32,7 @@
     th { font-size: 12px; text-transform: uppercase; color: #6b7280; }
     .banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; }
     .pill { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+    .actions { display: flex; gap: 6px; flex-wrap: wrap; }
   </style>
 </head>
 <body>
@@ -74,16 +76,33 @@
     </section>
 
     <section class="stats">
-      <div class="card"><div class="stat-label">Total Chanda</div><div id="totalChanda" class="stat-value">₹0</div></div>
-      <div class="card"><div class="stat-label">Total Kharcha</div><div id="totalExpense" class="stat-value stat-expense">₹0</div></div>
-      <div class="card"><div class="stat-label">Balance Bacha</div><div id="netBalance" class="stat-value stat-balance">₹0</div></div>
-      <div class="card"><div class="stat-label">Entries</div><div id="totalCount" class="stat-value">0</div></div>
+      <div class="card">
+        <div class="stat-label">Total Chanda</div>
+        <div id="totalChanda" class="stat-value">₹0</div>
+        <div id="chandaModeSub" class="stat-sub">Cash: ₹0 • UPI: ₹0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Kharcha</div>
+        <div id="totalExpense" class="stat-value stat-expense">₹0</div>
+        <div id="expenseModeSub" class="stat-sub">Cash: ₹0 • UPI: ₹0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Balance Bacha</div>
+        <div id="netBalance" class="stat-value stat-balance">₹0</div>
+        <div class="stat-sub">Chanda − Kharcha</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Entries</div>
+        <div id="totalCount" class="stat-value">0</div>
+        <div id="countSub" class="stat-sub">Chanda: 0 • Kharcha: 0</div>
+      </div>
     </section>
 
     <section id="formsSection" class="forms-grid">
       <div class="card">
-        <h3 style="margin:0 0 12px;">Add Chanda Entry</h3>
+        <h3 id="chandaFormTitle" style="margin:0 0 12px;">Add Chanda Entry</h3>
         <form id="chandaForm" class="form-grid">
+          <label>Date<input id="dateInput" type="date" required /></label>
           <label>Event
             <select id="eventInput">
               <option value="Ganpati">Ganpati</option>
@@ -98,13 +117,17 @@
           <label>Mobile Number<input id="phoneInput" type="tel" maxlength="15" placeholder="9876543210" required /></label>
           <label>Amount (₹)<input id="amountInput" type="number" min="1" placeholder="1100" required /></label>
           <label>Mode<select id="modeInput"><option value="UPI">UPI</option><option value="Cash">Cash</option></select></label>
-          <div style="grid-column:1 / -1;"><button id="saveChandaBtn" class="btn-primary" type="submit">Save Chanda</button></div>
+          <div class="row" style="grid-column:1 / -1;">
+            <button id="saveChandaBtn" class="btn-primary" type="submit">Save Chanda</button>
+            <button id="cancelChandaEditBtn" class="btn-secondary" type="button" style="display:none;">Cancel Edit</button>
+          </div>
         </form>
       </div>
 
       <div class="card">
-        <h3 style="margin:0 0 12px;">Add Kharcha Entry</h3>
+        <h3 id="expenseFormTitle" style="margin:0 0 12px;">Add Kharcha Entry</h3>
         <form id="expenseForm" class="form-grid">
+          <label>Date<input id="expDateInput" type="date" required /></label>
           <label>Event
             <select id="expEventInput">
               <option value="Ganpati">Ganpati</option>
@@ -118,7 +141,10 @@
           <label style="grid-column:1 / -1;">Kharcha Detail / Item<input id="expTitleInput" type="text" placeholder="e.g. Murti lana" required /></label>
           <label>Amount (₹)<input id="expAmountInput" type="number" min="1" placeholder="5000" required /></label>
           <label>Mode<select id="expModeInput"><option value="Cash">Cash</option><option value="UPI">UPI</option></select></label>
-          <div style="grid-column:1 / -1;"><button id="saveExpenseBtn" class="btn-expense" type="submit">Save Kharcha</button></div>
+          <div class="row" style="grid-column:1 / -1;">
+            <button id="saveExpenseBtn" class="btn-expense" type="submit">Save Kharcha</button>
+            <button id="cancelExpenseEditBtn" class="btn-secondary" type="button" style="display:none;">Cancel Edit</button>
+          </div>
         </form>
       </div>
     </section>
@@ -127,14 +153,29 @@
       <div class="row" style="margin-bottom:14px;">
         <label>Filter Event<select id="filterEvent"><option value="ALL">All Events</option></select></label>
         <label>Filter Year<select id="filterYear"><option value="ALL">All Years</option></select></label>
+        <label>From Date<input id="filterFromDate" type="date" /></label>
+        <label>To Date<input id="filterToDate" type="date" /></label>
+        <button id="clearDateBtn" class="btn-secondary" type="button">Clear Dates</button>
       </div>
+
       <h3>Chanda Entries</h3>
-      <div style="overflow-x:auto; margin-bottom:20px;">
-        <table><thead><tr><th>Year</th><th>Event</th><th>Donor</th><th>Mobile</th><th>Mode</th><th>Amount</th><th>Action</th></tr></thead><tbody id="chandaBody"></tbody></table>
+      <div style="overflow-x:auto; margin-bottom:24px;">
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Year</th><th>Event</th><th>Donor</th><th>Mobile</th><th>Mode</th><th>Amount</th><th>Action</th></tr>
+          </thead>
+          <tbody id="chandaBody"></tbody>
+        </table>
       </div>
+
       <h3>Kharcha Entries</h3>
       <div style="overflow-x:auto;">
-        <table><thead><tr><th>Year</th><th>Event</th><th>Item</th><th>Mode</th><th>Amount</th><th>Action</th></tr></thead><tbody id="expenseBody"></tbody></table>
+        <table>
+          <thead>
+            <tr><th>Date</th><th>Year</th><th>Event</th><th>Item</th><th>Mode</th><th>Amount</th><th>Action</th></tr>
+          </thead>
+          <tbody id="expenseBody"></tbody>
+        </table>
       </div>
     </section>
   </main>
@@ -161,6 +202,8 @@
     let myRooms = [];
     let donations = [];
     let expenses = [];
+    let editingChandaId = null;
+    let editingExpenseId = null;
     let unsubD = null, unsubE = null, unsubLegacyD = null, unsubLegacyE = null;
 
     const el = (id) => document.getElementById(id);
@@ -169,6 +212,8 @@
       const d = String(raw || '').replace(/\D/g, '');
       return d.length < 6 ? 'XXXXX' : `${d.slice(0,2)}XXX-XX${d.slice(-3)}`;
     };
+    const todayIso = () => new Date().toISOString().slice(0, 10);
+    const entryDate = (x) => x.date || (x.createdAt ? new Date(x.createdAt).toISOString().slice(0, 10) : '');
 
     function localKey(roomId, col) { return `chanda_room_${roomId}_${col}`; }
     function loadLocal(roomId, col) {
@@ -199,6 +244,50 @@
       el('infoBanner').textContent = msg;
     }
 
+    function resetChandaEdit() {
+      editingChandaId = null;
+      el('chandaFormTitle').textContent = 'Add Chanda Entry';
+      el('saveChandaBtn').textContent = 'Save Chanda';
+      el('cancelChandaEditBtn').style.display = 'none';
+      el('chandaForm').reset();
+      el('dateInput').value = todayIso();
+      el('yearInput').value = String(new Date().getFullYear());
+    }
+
+    function resetExpenseEdit() {
+      editingExpenseId = null;
+      el('expenseFormTitle').textContent = 'Add Kharcha Entry';
+      el('saveExpenseBtn').textContent = 'Save Kharcha';
+      el('cancelExpenseEditBtn').style.display = 'none';
+      el('expenseForm').reset();
+      el('expDateInput').value = todayIso();
+      el('expYearInput').value = String(new Date().getFullYear());
+    }
+
+    function matchesFilters(x) {
+      const fe = el('filterEvent').value;
+      const fy = el('filterYear').value;
+      const from = el('filterFromDate').value;
+      const to = el('filterToDate').value;
+      const d = entryDate(x);
+
+      if (fe !== 'ALL' && x.event !== fe) return false;
+      if (fy !== 'ALL' && String(x.year) !== fy) return false;
+      if (from && (!d || d < from)) return false;
+      if (to && (!d || d > to)) return false;
+      return true;
+    }
+
+    function sumByMode(list) {
+      return list.reduce((acc, x) => {
+        const amt = Number(x.amount || 0);
+        acc.total += amt;
+        if ((x.mode || '').toUpperCase() === 'UPI') acc.upi += amt;
+        else acc.cash += amt;
+        return acc;
+      }, { total: 0, cash: 0, upi: 0 });
+    }
+
     function render() {
       const owner = isOwner();
       const editable = canEdit();
@@ -223,33 +312,45 @@
       el('filterYear').innerHTML = '<option value="ALL">All Years</option>' + yrAll.map(y => `<option value="${y}">${y}</option>`).join('');
       if (yrAll.includes(prevYr)) el('filterYear').value = prevYr;
 
-      const fe = el('filterEvent').value, fy = el('filterYear').value;
-      const fd = donations.filter(x => (fe==='ALL'||x.event===fe) && (fy==='ALL'||String(x.year)===fy));
-      const fx = expenses.filter(x => (fe==='ALL'||x.event===fe) && (fy==='ALL'||String(x.year)===fy));
+      const fd = donations.filter(matchesFilters);
+      const fx = expenses.filter(matchesFilters);
 
-      const dSum = fd.reduce((a,b)=>a+Number(b.amount||0),0);
-      const xSum = fx.reduce((a,b)=>a+Number(b.amount||0),0);
-      const bal = dSum - xSum;
+      const dStats = sumByMode(fd);
+      const xStats = sumByMode(fx);
+      const bal = dStats.total - xStats.total;
 
-      el('totalChanda').textContent = `₹${dSum.toLocaleString('en-IN')}`;
-      el('totalExpense').textContent = `₹${xSum.toLocaleString('en-IN')}`;
+      el('totalChanda').textContent = `₹${dStats.total.toLocaleString('en-IN')}`;
+      el('chandaModeSub').textContent = `Cash: ₹${dStats.cash.toLocaleString('en-IN')} • UPI: ₹${dStats.upi.toLocaleString('en-IN')}`;
+      el('totalExpense').textContent = `₹${xStats.total.toLocaleString('en-IN')}`;
+      el('expenseModeSub').textContent = `Cash: ₹${xStats.cash.toLocaleString('en-IN')} • UPI: ₹${xStats.upi.toLocaleString('en-IN')}`;
       el('netBalance').textContent = `${bal<0?'-':''}₹${Math.abs(bal).toLocaleString('en-IN')}`;
       el('totalCount').textContent = String(fd.length + fx.length);
+      el('countSub').textContent = `Chanda: ${fd.length} • Kharcha: ${fx.length}`;
 
       el('chandaBody').innerHTML = fd.length ? fd.map(x => `
         <tr>
+          <td>${esc(entryDate(x) || '-')}</td>
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.donorName)}</td>
           <td>${esc(x.phoneMasked)}</td><td>${esc(x.mode)}</td>
           <td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${(editable && !x._legacy) ? `<button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>` : '-'}</td>
-        </tr>`).join('') : '<tr><td colspan="7">Koi chanda entry nahi.</td></tr>';
+          <td>${(editable && !x._legacy) ? `
+            <div class="actions">
+              <button class="btn-secondary btn-sm" data-edit="donations" data-id="${x.id}">Edit</button>
+              <button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>
+            </div>` : '-'}</td>
+        </tr>`).join('') : '<tr><td colspan="8">Koi chanda entry nahi.</td></tr>';
 
       el('expenseBody').innerHTML = fx.length ? fx.map(x => `
         <tr>
+          <td>${esc(entryDate(x) || '-')}</td>
           <td>${esc(x.year)}</td><td>${esc(x.event)}</td><td>${esc(x.title)}</td>
           <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          <td>${(editable && !x._legacy) ? `<button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>` : '-'}</td>
-        </tr>`).join('') : '<tr><td colspan="6">Koi kharcha entry nahi.</td></tr>';
+          <td>${(editable && !x._legacy) ? `
+            <div class="actions">
+              <button class="btn-secondary btn-sm" data-edit="expenses" data-id="${x.id}">Edit</button>
+              <button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>
+            </div>` : '-'}</td>
+        </tr>`).join('') : '<tr><td colspan="7">Koi kharcha entry nahi.</td></tr>';
     }
 
     async function subscribeRoom(roomId) {
@@ -257,6 +358,8 @@
       activeRoomId = roomId;
       donations = [];
       expenses = [];
+      resetChandaEdit();
+      resetExpenseEdit();
       isLocalRoom = roomId.startsWith('local-');
       if (!roomId) { render(); return; }
 
@@ -411,8 +514,7 @@
       } catch (err) {
         const localId = `local-${Date.now()}`;
         const list = loadLocal(currentUser.uid, 'rooms');
-        const item = { id: localId, name: name.trim(), ownerUid: currentUser.uid, editors: [currentUser.uid] };
-        list.unshift(item);
+        list.unshift({ id: localId, name: name.trim(), ownerUid: currentUser.uid, editors: [currentUser.uid] });
         saveLocal(currentUser.uid, 'rooms', list);
         await loadUserRooms(currentUser.uid);
         el('roomSelect').value = localId;
@@ -473,16 +575,21 @@
     el('eventInput').onchange = () => toggleCustom(el('eventInput'), el('customEventWrap'));
     el('expEventInput').onchange = () => toggleCustom(el('expEventInput'), el('customExpEventWrap'));
 
+    el('cancelChandaEditBtn').onclick = resetChandaEdit;
+    el('cancelExpenseEditBtn').onclick = resetExpenseEdit;
+
     el('chandaForm').onsubmit = async (e) => {
       e.preventDefault();
       if (!canEdit()) return alert('Aapko is room mein edit rights nahi hain.');
       if (!activeRoomId) return alert('Active Room select nahi hai.');
       const ev = el('eventInput').value === '__ADD_NEW__' ? el('customEventInput').value.trim() : el('eventInput').value;
+      const phoneRaw = el('phoneInput').value.trim();
       const docData = {
+        date: el('dateInput').value || todayIso(),
         event: ev,
         year: Number(el('yearInput').value),
         donorName: el('nameInput').value.trim(),
-        phoneMasked: maskPhone(el('phoneInput').value),
+        phoneMasked: phoneRaw.includes('XXX') ? phoneRaw : maskPhone(phoneRaw),
         amount: Number(el('amountInput').value),
         mode: el('modeInput').value,
         addedBy: currentUser.email,
@@ -490,17 +597,21 @@
       };
       try {
         if (isLocalRoom) {
-          const item = { id: 'loc-' + Date.now(), ...docData };
-          donations = [item, ...donations];
+          if (editingChandaId) {
+            donations = donations.map(x => x.id === editingChandaId ? { ...x, ...docData } : x);
+          } else {
+            donations = [{ id: 'loc-' + Date.now(), ...docData }, ...donations];
+          }
           saveLocal(activeRoomId, 'donations', donations);
           render();
+        } else if (editingChandaId) {
+          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'donations', editingChandaId), docData);
         } else {
           await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), docData);
         }
-        e.target.reset();
-        el('yearInput').value = String(docData.year);
+        resetChandaEdit();
       } catch (err) {
-        alert('Chanda save nahi hua: ' + err.message);
+        alert('Chanda save/update nahi hua: ' + err.message);
       }
     };
 
@@ -510,6 +621,7 @@
       if (!activeRoomId) return alert('Active Room select nahi hai.');
       const ev = el('expEventInput').value === '__ADD_NEW__' ? el('customExpEventInput').value.trim() : el('expEventInput').value;
       const docData = {
+        date: el('expDateInput').value || todayIso(),
         event: ev,
         year: Number(el('expYearInput').value),
         title: el('expTitleInput').value.trim(),
@@ -520,35 +632,80 @@
       };
       try {
         if (isLocalRoom) {
-          const item = { id: 'loc-' + Date.now(), ...docData };
-          expenses = [item, ...expenses];
+          if (editingExpenseId) {
+            expenses = expenses.map(x => x.id === editingExpenseId ? { ...x, ...docData } : x);
+          } else {
+            expenses = [{ id: 'loc-' + Date.now(), ...docData }, ...expenses];
+          }
           saveLocal(activeRoomId, 'expenses', expenses);
           render();
+        } else if (editingExpenseId) {
+          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'expenses', editingExpenseId), docData);
         } else {
           await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), docData);
         }
-        e.target.reset();
-        el('expYearInput').value = String(docData.year);
+        resetExpenseEdit();
       } catch (err) {
-        alert('Kharcha save nahi hua: ' + err.message);
+        alert('Kharcha save/update nahi hua: ' + err.message);
       }
     };
 
     document.addEventListener('click', async (e) => {
-      const btn = e.target.closest('button[data-del]');
-      if (!btn || !canEdit() || !activeRoomId) return;
+      const editBtn = e.target.closest('button[data-edit]');
+      if (editBtn && canEdit()) {
+        const col = editBtn.dataset.edit;
+        const id = editBtn.dataset.id;
+        if (col === 'donations') {
+          const item = donations.find(x => x.id === id);
+          if (!item) return;
+          editingChandaId = id;
+          el('chandaFormTitle').textContent = 'Edit Chanda Entry';
+          el('saveChandaBtn').textContent = 'Update Chanda';
+          el('cancelChandaEditBtn').style.display = '';
+          el('dateInput').value = entryDate(item) || todayIso();
+          el('eventInput').value = BASE_EVENTS.includes(item.event) ? item.event : '__ADD_NEW__';
+          toggleCustom(el('eventInput'), el('customEventWrap'));
+          el('customEventInput').value = BASE_EVENTS.includes(item.event) ? '' : item.event;
+          el('yearInput').value = item.year || new Date().getFullYear();
+          el('nameInput').value = item.donorName || '';
+          el('phoneInput').value = item.phoneMasked || '';
+          el('amountInput').value = item.amount || '';
+          el('modeInput').value = item.mode || 'UPI';
+          el('chandaForm').scrollIntoView({ behavior: 'smooth' });
+        } else {
+          const item = expenses.find(x => x.id === id);
+          if (!item) return;
+          editingExpenseId = id;
+          el('expenseFormTitle').textContent = 'Edit Kharcha Entry';
+          el('saveExpenseBtn').textContent = 'Update Kharcha';
+          el('cancelExpenseEditBtn').style.display = '';
+          el('expDateInput').value = entryDate(item) || todayIso();
+          el('expEventInput').value = BASE_EVENTS.includes(item.event) ? item.event : '__ADD_NEW__';
+          toggleCustom(el('expEventInput'), el('customExpEventWrap'));
+          el('customExpEventInput').value = BASE_EVENTS.includes(item.event) ? '' : item.event;
+          el('expYearInput').value = item.year || new Date().getFullYear();
+          el('expTitleInput').value = item.title || '';
+          el('expAmountInput').value = item.amount || '';
+          el('expModeInput').value = item.mode || 'Cash';
+          el('expenseForm').scrollIntoView({ behavior: 'smooth' });
+        }
+        return;
+      }
+
+      const delBtn = e.target.closest('button[data-del]');
+      if (!delBtn || !canEdit() || !activeRoomId) return;
       try {
         if (isLocalRoom) {
-          if (btn.dataset.del === 'donations') {
-            donations = donations.filter(x => x.id !== btn.dataset.id);
+          if (delBtn.dataset.del === 'donations') {
+            donations = donations.filter(x => x.id !== delBtn.dataset.id);
             saveLocal(activeRoomId, 'donations', donations);
           } else {
-            expenses = expenses.filter(x => x.id !== btn.dataset.id);
+            expenses = expenses.filter(x => x.id !== delBtn.dataset.id);
             saveLocal(activeRoomId, 'expenses', expenses);
           }
           render();
         } else {
-          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, btn.dataset.del, btn.dataset.id));
+          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, delBtn.dataset.del, delBtn.dataset.id));
         }
       } catch (err) {
         alert('Delete nahi hua: ' + err.message);
@@ -557,6 +714,13 @@
 
     el('filterEvent').onchange = render;
     el('filterYear').onchange = render;
+    el('filterFromDate').onchange = render;
+    el('filterToDate').onchange = render;
+    el('clearDateBtn').onclick = () => {
+      el('filterFromDate').value = '';
+      el('filterToDate').value = '';
+      render();
+    };
 
     init();
   </script>
