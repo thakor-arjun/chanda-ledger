@@ -73,8 +73,12 @@
               <option value="Ganpati">Ganpati</option>
               <option value="Navratri">Navratri</option>
               <option value="Mandir Nirman">Mandir Nirman</option>
-              <option value="Other">Other</option>
+              <option value="__ADD_NEW__">+ Add New</option>
             </select>
+          </label>
+          <label id="customEventWrap" style="display:none;">
+            New Event Name
+            <input id="customEventInput" type="text" placeholder="e.g. Uttarayan, Holi" />
           </label>
           <label>
             Year
@@ -115,8 +119,12 @@
               <option value="Ganpati">Ganpati</option>
               <option value="Navratri">Navratri</option>
               <option value="Mandir Nirman">Mandir Nirman</option>
-              <option value="Other">Other</option>
+              <option value="__ADD_NEW__">+ Add New</option>
             </select>
+          </label>
+          <label id="customExpEventWrap" style="display:none;">
+            New Event Name
+            <input id="customExpEventInput" type="text" placeholder="e.g. Uttarayan, Holi" />
           </label>
           <label>
             Year
@@ -154,7 +162,6 @@
             <option value="Ganpati">Ganpati</option>
             <option value="Navratri">Navratri</option>
             <option value="Mandir Nirman">Mandir Nirman</option>
-            <option value="Other">Other</option>
           </select>
         </label>
         <label>
@@ -212,11 +219,15 @@
       appId: "1:44084396160:web:b08c435bbab1e9931a6665"
     };
 
+    const BASE_EVENTS = ['Ganpati', 'Navratri', 'Mandir Nirman'];
     const LOCAL_CHANDA_KEY = 'chanda_demo_entries_v1';
     const LOCAL_EXPENSE_KEY = 'chanda_demo_expenses_v1';
+    const LOCAL_EVENTS_KEY = 'chanda_custom_events_v1';
+
     let currentUser = null;
     let donations = loadLocal(LOCAL_CHANDA_KEY);
     let expenses = loadLocal(LOCAL_EXPENSE_KEY);
+    let customEvents = loadLocal(LOCAL_EVENTS_KEY);
     let db = null;
     let auth = null;
     let firestoreMod = null;
@@ -226,6 +237,12 @@
     const userStatus = document.getElementById('userStatus');
     const chandaForm = document.getElementById('chandaForm');
     const expenseForm = document.getElementById('expenseForm');
+    const eventInput = document.getElementById('eventInput');
+    const customEventWrap = document.getElementById('customEventWrap');
+    const customEventInput = document.getElementById('customEventInput');
+    const expEventInput = document.getElementById('expEventInput');
+    const customExpEventWrap = document.getElementById('customExpEventWrap');
+    const customExpEventInput = document.getElementById('customExpEventInput');
     const filterEvent = document.getElementById('filterEvent');
     const filterYear = document.getElementById('filterYear');
     const chandaBody = document.getElementById('chandaBody');
@@ -256,6 +273,55 @@
       }[m]));
     }
 
+    function getAllEvents() {
+      const fromData = [...donations, ...expenses].map((e) => e.event).filter(Boolean);
+      return [...new Set([...BASE_EVENTS, ...customEvents, ...fromData])];
+    }
+
+    function syncEventOptions() {
+      const allEvents = getAllEvents();
+
+      const prevChanda = eventInput.value;
+      eventInput.innerHTML =
+        allEvents.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('') +
+        '<option value="__ADD_NEW__">+ Add New</option>';
+      eventInput.value = allEvents.includes(prevChanda) || prevChanda === '__ADD_NEW__' ? prevChanda : allEvents[0];
+
+      const prevExp = expEventInput.value;
+      expEventInput.innerHTML =
+        allEvents.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('') +
+        '<option value="__ADD_NEW__">+ Add New</option>';
+      expEventInput.value = allEvents.includes(prevExp) || prevExp === '__ADD_NEW__' ? prevExp : allEvents[0];
+
+      const prevFilter = filterEvent.value;
+      filterEvent.innerHTML =
+        '<option value="ALL">All Events</option>' +
+        allEvents.map((ev) => `<option value="${escapeHtml(ev)}">${escapeHtml(ev)}</option>`).join('');
+      if (prevFilter === 'ALL' || allEvents.includes(prevFilter)) filterEvent.value = prevFilter;
+
+      toggleCustomEventFields();
+    }
+
+    function toggleCustomEventFields() {
+      const isChandaNew = eventInput.value === '__ADD_NEW__';
+      customEventWrap.style.display = isChandaNew ? '' : 'none';
+      customEventInput.required = isChandaNew;
+
+      const isExpNew = expEventInput.value === '__ADD_NEW__';
+      customExpEventWrap.style.display = isExpNew ? '' : 'none';
+      customExpEventInput.required = isExpNew;
+    }
+
+    function registerCustomEvent(name) {
+      const clean = String(name || '').trim();
+      if (!clean) return '';
+      if (!BASE_EVENTS.includes(clean) && !customEvents.includes(clean)) {
+        customEvents.push(clean);
+        saveLocal(LOCAL_EVENTS_KEY, customEvents);
+      }
+      return clean;
+    }
+
     function syncYearOptions() {
       const prev = filterYear.value;
       const all = [...donations, ...expenses];
@@ -266,6 +332,7 @@
     }
 
     function render() {
+      syncEventOptions();
       syncYearOptions();
       const ev = filterEvent.value;
       const yr = filterYear.value;
@@ -361,8 +428,17 @@
 
     chandaForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      let selectedEvent = eventInput.value;
+      if (selectedEvent === '__ADD_NEW__') {
+        selectedEvent = registerCustomEvent(customEventInput.value);
+        if (!selectedEvent) {
+          alert('Naya event naam likhein.');
+          return;
+        }
+      }
+
       const entry = {
-        event: document.getElementById('eventInput').value,
+        event: selectedEvent,
         year: Number(document.getElementById('yearInput').value),
         donorName: document.getElementById('nameInput').value.trim(),
         phoneMasked: maskPhone(document.getElementById('phoneInput').value),
@@ -386,12 +462,24 @@
 
       chandaForm.reset();
       document.getElementById('yearInput').value = String(entry.year);
+      syncEventOptions();
+      eventInput.value = selectedEvent;
+      toggleCustomEventFields();
     });
 
     expenseForm.addEventListener('submit', async (e) => {
       e.preventDefault();
+      let selectedEvent = expEventInput.value;
+      if (selectedEvent === '__ADD_NEW__') {
+        selectedEvent = registerCustomEvent(customExpEventInput.value);
+        if (!selectedEvent) {
+          alert('Naya event naam likhein.');
+          return;
+        }
+      }
+
       const entry = {
-        event: document.getElementById('expEventInput').value,
+        event: selectedEvent,
         year: Number(document.getElementById('expYearInput').value),
         title: document.getElementById('expTitleInput').value.trim(),
         amount: Number(document.getElementById('expAmountInput').value),
@@ -414,8 +502,13 @@
 
       expenseForm.reset();
       document.getElementById('expYearInput').value = String(entry.year);
+      syncEventOptions();
+      expEventInput.value = selectedEvent;
+      toggleCustomEventFields();
     });
 
+    eventInput.addEventListener('change', toggleCustomEventFields);
+    expEventInput.addEventListener('change', toggleCustomEventFields);
     filterEvent.addEventListener('change', render);
     filterYear.addEventListener('change', render);
 
