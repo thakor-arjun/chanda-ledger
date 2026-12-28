@@ -1,0 +1,296 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chanda — Event &amp; Year-wise Donation Tracker</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #111827; }
+    header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 16px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    .brand { font-size: 22px; font-weight: 800; color: #b45309; }
+    .auth-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+    button { border: none; border-radius: 999px; padding: 10px 16px; font-weight: 700; cursor: pointer; font-size: 14px; }
+    .btn-primary { background: #b45309; color: #fff; }
+    .btn-secondary { background: #e5e7eb; color: #111827; }
+    main { max-width: 1040px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
+    .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
+    .stat-label { font-size: 13px; color: #6b7280; }
+    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
+    label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #374151; }
+    input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #fff; }
+    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 14px; }
+    th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
+    th { font-size: 12px; text-transform: uppercase; color: #6b7280; }
+    .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">Chanda Ledger</div>
+    <div class="auth-box">
+      <span id="userStatus">Mode: Demo (localStorage)</span>
+      <button id="loginBtn" class="btn-primary" type="button">Google Login</button>
+      <button id="logoutBtn" class="btn-secondary" type="button" style="display:none;">Logout</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="stats">
+      <div class="card">
+        <div class="stat-label">Filtered Total Chanda</div>
+        <div id="totalAmount" class="stat-value">₹0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Total Entries</div>
+        <div id="totalCount" class="stat-value">0</div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2 style="margin:0 0 12px;font-size:18px;">Add Chanda Entry</h2>
+      <form id="chandaForm" class="form-grid">
+        <label>
+          Event
+          <select id="eventInput" required>
+            <option value="Ganpati">Ganpati</option>
+            <option value="Navratri">Navratri</option>
+            <option value="Mandir Nirman">Mandir Nirman</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label>
+          Year
+          <input id="yearInput" type="number" min="2000" max="2100" value="2026" required />
+        </label>
+        <label>
+          Donor Name
+          <input id="nameInput" type="text" placeholder="e.g. Ramesh Bhai" required />
+        </label>
+        <label>
+          Mobile Number
+          <input id="phoneInput" type="tel" placeholder="9876543210" maxlength="15" required />
+        </label>
+        <label>
+          Amount (₹)
+          <input id="amountInput" type="number" min="1" step="1" placeholder="1100" required />
+        </label>
+        <label>
+          Payment Mode
+          <select id="modeInput">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+          </select>
+        </label>
+        <div style="grid-column:1 / -1;">
+          <button class="btn-primary" type="submit">Save Chanda</button>
+        </div>
+      </form>
+      <p class="note">Public table mein mobile number privacy ke liye masked dikhega (e.g. 98XXX-XX210). Real multi-user save ke liye neeche Firebase config jodein.</p>
+    </section>
+
+    <section class="card">
+      <div class="filters">
+        <label>
+          Filter Event
+          <select id="filterEvent">
+            <option value="ALL">All Events</option>
+            <option value="Ganpati">Ganpati</option>
+            <option value="Navratri">Navratri</option>
+            <option value="Mandir Nirman">Mandir Nirman</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label>
+          Filter Year
+          <select id="filterYear">
+            <option value="ALL">All Years</option>
+          </select>
+        </label>
+      </div>
+      <div style="overflow-x:auto;">
+        <table>
+          <thead>
+            <tr>
+              <th>Year</th>
+              <th>Event</th>
+              <th>Donor</th>
+              <th>Mobile</th>
+              <th>Mode</th>
+              <th>Amount</th>
+              <th>Added By</th>
+            </tr>
+          </thead>
+          <tbody id="rowsBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script type="module">
+    // Optional: Replace with your Firebase project config to enable real Google Auth + Firestore sync.
+    const FIREBASE_CONFIG = null;
+
+    const LOCAL_KEY = 'chanda_demo_entries_v1';
+    let currentUser = null;
+    let entries = loadLocal();
+    let db = null;
+    let auth = null;
+    let firestoreMod = null;
+
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const userStatus = document.getElementById('userStatus');
+    const form = document.getElementById('chandaForm');
+    const filterEvent = document.getElementById('filterEvent');
+    const filterYear = document.getElementById('filterYear');
+    const rowsBody = document.getElementById('rowsBody');
+    const totalAmountEl = document.getElementById('totalAmount');
+    const totalCountEl = document.getElementById('totalCount');
+
+    function loadLocal() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }
+      catch { return []; }
+    }
+
+    function saveLocal(items) {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
+    }
+
+    function maskPhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length < 6) return 'XXXXX';
+      return `${digits.slice(0, 2)}XXX-XX${digits.slice(-3)}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
+    }
+
+    function syncYearOptions() {
+      const prev = filterYear.value;
+      const years = [...new Set(entries.map((e) => String(e.year)))].sort((a, b) => b.localeCompare(a));
+      filterYear.innerHTML = '<option value="ALL">All Years</option>' +
+        years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      if (years.includes(prev)) filterYear.value = prev;
+    }
+
+    function render() {
+      syncYearOptions();
+      const ev = filterEvent.value;
+      const yr = filterYear.value;
+      const filtered = entries.filter((e) =>
+        (ev === 'ALL' || e.event === ev) &&
+        (yr === 'ALL' || String(e.year) === yr)
+      );
+
+      const sum = filtered.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+      totalAmountEl.textContent = `₹${sum.toLocaleString('en-IN')}`;
+      totalCountEl.textContent = String(filtered.length);
+
+      if (!filtered.length) {
+        rowsBody.innerHTML = '<tr><td colspan="7">Is filter ke liye koi chanda entry nahi mili.</td></tr>';
+        return;
+      }
+
+      rowsBody.innerHTML = filtered.map((e) => `
+        <tr>
+          <td>${escapeHtml(e.year)}</td>
+          <td>${escapeHtml(e.event)}</td>
+          <td>${escapeHtml(e.donorName)}</td>
+          <td>${escapeHtml(e.phoneMasked)}</td>
+          <td>${escapeHtml(e.mode)}</td>
+          <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
+          <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
+        </tr>
+      `).join('');
+    }
+
+    async function initFirebase() {
+      if (!FIREBASE_CONFIG) return;
+      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+      const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+      firestoreMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
+
+      const app = initializeApp(FIREBASE_CONFIG);
+      auth = authMod.getAuth(app);
+      db = firestoreMod.getFirestore(app);
+
+      loginBtn.addEventListener('click', () => {
+        const provider = new authMod.GoogleAuthProvider();
+        authMod.signInWithPopup(auth, provider);
+      });
+
+      logoutBtn.addEventListener('click', () => authMod.signOut(auth));
+
+      authMod.onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        userStatus.textContent = user ? `Signed in: ${user.email}` : 'Sign in to save to cloud';
+        loginBtn.style.display = user ? 'none' : '';
+        logoutBtn.style.display = user ? '' : 'none';
+      });
+
+      const q = firestoreMod.query(firestoreMod.collection(db, 'donations'), firestoreMod.orderBy('createdAt', 'desc'));
+      firestoreMod.onSnapshot(q, (snap) => {
+        entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        render();
+      });
+    }
+
+    if (!FIREBASE_CONFIG) {
+      loginBtn.addEventListener('click', () => {
+        currentUser = { email: 'demo@local', uid: 'demo' };
+        userStatus.textContent = 'Demo Google Login active';
+        loginBtn.style.display = 'none';
+        logoutBtn.style.display = '';
+      });
+      logoutBtn.addEventListener('click', () => {
+        currentUser = null;
+        userStatus.textContent = 'Mode: Demo (localStorage)';
+        loginBtn.style.display = '';
+        logoutBtn.style.display = 'none';
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const entry = {
+        event: document.getElementById('eventInput').value,
+        year: Number(document.getElementById('yearInput').value),
+        donorName: document.getElementById('nameInput').value.trim(),
+        phoneMasked: maskPhone(document.getElementById('phoneInput').value),
+        amount: Number(document.getElementById('amountInput').value),
+        mode: document.getElementById('modeInput').value,
+        addedBy: currentUser?.email || 'Demo User',
+        createdAt: Date.now(),
+      };
+
+      if (FIREBASE_CONFIG && db) {
+        if (!currentUser) {
+          alert('Pehle Google Login karein.');
+          return;
+        }
+        await firestoreMod.addDoc(firestoreMod.collection(db, 'donations'), entry);
+      } else {
+        entries.unshift(entry);
+        saveLocal(entries);
+        render();
+      }
+
+      form.reset();
+      document.getElementById('yearInput').value = String(entry.year);
+    });
+
+    filterEvent.addEventListener('change', render);
+    filterYear.addEventListener('change', render);
+
+    initFirebase();
+    render();
+  </script>
+</body>
+</html>
