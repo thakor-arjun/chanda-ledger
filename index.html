@@ -48,7 +48,7 @@
 
   <main id="loginGate" class="card" style="text-align:center; padding:40px;">
     <h2 style="margin-top:0;">Pehle Google Login Karein</h2>
-    <p style="color:#6b7280;">Login ke baad aapka Room/Ledger khulega. Aap kisi ko bhi sirf dekhne wala link bhej sakte hain.</p>
+    <p style="color:#6b7280;">Login ke baad aapka apna Room/Ledger khulega. Aap kisi ko bhi sirf dekhne wala link bhej sakte hain.</p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
   </main>
 
@@ -63,7 +63,7 @@
             <select id="roomSelect"></select>
           </label>
           <button id="newRoomBtn" class="btn-secondary" type="button">+ New Room</button>
-          <button id="renameRoomBtn" class="btn-secondary" type="button" style="display:none;">Rename Room</button>
+          <button id="renameRoomBtn" class="btn-secondary" type="button">Rename Room</button>
           <button id="copyShareBtn" class="btn-primary" type="button">Copy View-Only Link</button>
         </div>
         <div id="editorBox" class="row" style="display:none;">
@@ -184,6 +184,11 @@
       unsubD = unsubE = unsubLegacyD = unsubLegacyE = null;
     }
 
+    function showBanner(msg) {
+      el('infoBanner').style.display = '';
+      el('infoBanner').textContent = msg;
+    }
+
     function render() {
       const owner = isOwner();
       const editable = canEdit();
@@ -195,8 +200,7 @@
       if (activeRoom) {
         el('rolePill').style.display = '';
         el('rolePill').textContent = owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
-        el('infoBanner').style.display = editable ? 'none' : '';
-        if (!editable) el('infoBanner').textContent = 'Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.';
+        if (!editable) showBanner('Yeh View-Only room hai — aap sirf live chanda aur kharcha dekh sakte hain.');
       }
 
       const evAll = [...new Set([...BASE_EVENTS, ...donations.map(x=>x.event), ...expenses.map(x=>x.event)].filter(Boolean))];
@@ -243,9 +247,16 @@
       activeRoomId = roomId;
       donations = [];
       expenses = [];
+      if (!roomId) { render(); return; }
 
-      const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
-      activeRoom = snap.exists() ? snap.data() : null;
+      try {
+        const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
+        activeRoom = snap.exists() ? snap.data() : null;
+      } catch (err) {
+        console.error(err);
+        activeRoom = null;
+        showBanner('Firestore room read error: ' + err.message);
+      }
       if (!activeRoom) { render(); return; }
 
       let roomD = [], roomE = [], legD = [], legE = [];
@@ -258,11 +269,11 @@
       unsubD = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'donations'), (s) => {
         roomD = s.docs.map(d => ({ id: d.id, ...d.data() }));
         merge();
-      });
+      }, () => {});
       unsubE = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'expenses'), (s) => {
         roomE = s.docs.map(d => ({ id: d.id, ...d.data() }));
         merge();
-      });
+      }, () => {});
 
       if (isOwner()) {
         unsubLegacyD = fs.onSnapshot(fs.collection(db, 'donations'), (s) => {
@@ -278,20 +289,26 @@
     }
 
     async function loadUserRooms(uid) {
-      const q = fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', uid));
-      const snap = await fs.getDocs(q);
-      myRooms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      myRooms = [];
+      try {
+        const q = fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', uid));
+        const snap = await fs.getDocs(q);
+        myRooms = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-      if (!myRooms.length && !sharedRoomId) {
-        const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
-          name: `${currentUser.email}'s Ledger`,
-          ownerUid: uid,
-          ownerEmail: currentUser.email,
-          editors: [uid],
-          isPublicView: true,
-          createdAt: Date.now()
-        });
-        myRooms = [{ id: ref.id, name: `${currentUser.email}'s Ledger`, ownerUid: uid, editors: [uid], isPublicView: true }];
+        if (!myRooms.length && !sharedRoomId) {
+          const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
+            name: `${currentUser.email}'s Ledger`,
+            ownerUid: uid,
+            ownerEmail: currentUser.email,
+            editors: [uid],
+            isPublicView: true,
+            createdAt: Date.now()
+          });
+          myRooms = [{ id: ref.id, name: `${currentUser.email}'s Ledger`, ownerUid: uid, editors: [uid], isPublicView: true }];
+        }
+      } catch (err) {
+        console.error(err);
+        showBanner('Rooms load nahi ho sake (Firestore Rules check karein): ' + err.message);
       }
 
       const options = [...myRooms];
@@ -299,12 +316,13 @@
         options.unshift({ id: sharedRoomId, name: `Shared Room (${sharedRoomId.slice(0,6)})` });
       }
 
-      el('roomSelect').innerHTML = options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('');
-      const target = sharedRoomId || options[0]?.id;
-      if (target) {
-        el('roomSelect').value = target;
-        await subscribeRoom(target);
-      }
+      el('roomSelect').innerHTML = options.length
+        ? options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('')
+        : '<option value="">No Room (Firestore Rules check karein)</option>';
+
+      const target = sharedRoomId || options[0]?.id || '';
+      el('roomSelect').value = target;
+      await subscribeRoom(target);
     }
 
     async function init() {
@@ -345,34 +363,47 @@
     el('newRoomBtn').onclick = async () => {
       const name = prompt('Naye room/event ledger ka naam likhein:');
       if (!name || !currentUser) return;
-      const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
-        name: name.trim(),
-        ownerUid: currentUser.uid,
-        ownerEmail: currentUser.email,
-        editors: [currentUser.uid],
-        isPublicView: true,
-        createdAt: Date.now()
-      });
-      await loadUserRooms(currentUser.uid);
-      el('roomSelect').value = ref.id;
-      await subscribeRoom(ref.id);
+      try {
+        const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
+          name: name.trim(),
+          ownerUid: currentUser.uid,
+          ownerEmail: currentUser.email,
+          editors: [currentUser.uid],
+          isPublicView: true,
+          createdAt: Date.now()
+        });
+        await loadUserRooms(currentUser.uid);
+        el('roomSelect').value = ref.id;
+        await subscribeRoom(ref.id);
+      } catch (err) {
+        alert('Room create nahi ho saka: ' + err.message);
+      }
     };
 
     el('renameRoomBtn').onclick = async () => {
-      if (!isOwner() || !activeRoomId) return;
+      if (!activeRoomId) return alert('Pehle koi room select karein.');
+      if (!isOwner()) return alert('Sirf room owner hi naam badal sakta hai.');
       const nextName = prompt('Naya room naam likhein:', activeRoom?.name || '');
       if (!nextName || !nextName.trim()) return;
-      await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: nextName.trim() });
-      await loadUserRooms(currentUser.uid);
-      el('roomSelect').value = activeRoomId;
-      await subscribeRoom(activeRoomId);
+      try {
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: nextName.trim() });
+        await loadUserRooms(currentUser.uid);
+        el('roomSelect').value = activeRoomId;
+        await subscribeRoom(activeRoomId);
+      } catch (err) {
+        alert('Room rename nahi ho saka: ' + err.message);
+      }
     };
 
     el('copyShareBtn').onclick = async () => {
-      if (!activeRoomId) return;
+      if (!activeRoomId) return alert('Active Room load nahi hai — pehle room banayein ya select karein.');
       const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
-      await navigator.clipboard.writeText(url);
-      alert('View-only link copy ho gaya:\n' + url);
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('View-only link copy ho gaya:\n' + url);
+      } catch {
+        prompt('Is link ko copy karein:', url);
+      }
     };
 
     el('addEditorBtn').onclick = async () => {
