@@ -28,23 +28,7 @@
     .login-hero {
       position: relative;
       overflow: hidden;
-      background:
-        linear-gradient(180deg, rgba(255, 251, 235, 0.90) 0%, rgba(255, 255, 255, 0.96) 65%),
-        url("./assets/mataji-1.jpg") center / cover no-repeat;
-    }
-    .mataji-strip {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-      gap: 12px;
-      margin: 18px 0 8px;
-    }
-    .mataji-strip img {
-      width: 100%;
-      height: 170px;
-      object-fit: cover;
-      border-radius: 12px;
-      border: 1px solid #fde68a;
-      background: #fffbeb;
+      background: linear-gradient(180deg, rgba(255, 251, 235, 0.95) 0%, rgba(255, 255, 255, 0.98) 70%);
     }
     .stat-label { font-size: 13px; color: #6b7280; }
     .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
@@ -94,12 +78,6 @@
       Login ke baad aapka apna Room/Ledger hamesha aapke Google ID ke saath save rahega. Festival chanda, kharcha, balance aur view-only share links ek hi jagah manage karein.
     </p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
-
-    <div class="mataji-strip" aria-label="Mataji Darshan">
-      <img src="./assets/mataji-1.jpg" alt="Maa Durga Darshan" />
-      <img src="./assets/mataji-2.jpg" alt="Maa Lakshmi Darshan" />
-      <img src="./assets/mataji-3.jpg" alt="Maa Saraswati Darshan" />
-    </div>
 
     <section class="info-grid">
       <div class="card" style="background:rgba(249,250,251,0.95);">
@@ -655,323 +633,339 @@
 
     async function deleteSubcollectionDocs(roomId, subCol) {
       const snap = await fs.getDocs(fs.collection(db, 'rooms', roomId, subCol));
-      for (const d of snap.docs) {
-        await fs.deleteDoc(d.ref);
+      await Promise.all(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+    }
+
+    function getEventValue(selectId, customInputId) {
+      const sel = el(selectId).value;
+      if (sel === '__ADD_NEW__') {
+        return el(customInputId).value.trim() || 'General';
+      }
+      return sel;
+    }
+
+    async function saveEntry(kind, payload, editId) {
+      if (!canEdit()) return;
+      if (isLocalRoom) {
+        const list = loadLocal(activeRoomId, kind);
+        if (editId) {
+          const idx = list.findIndex((item) => item.id === editId);
+          if (idx !== -1) list[idx] = { ...list[idx], ...payload };
+        } else {
+          list.unshift({ id: `${kind}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, ...payload });
+        }
+        saveLocal(activeRoomId, kind, list);
+        if (kind === 'donations') donations = list;
+        if (kind === 'expenses') expenses = list;
+        render();
+        return;
+      }
+
+      const colRef = fs.collection(db, 'rooms', activeRoomId, kind);
+      if (editId) {
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, kind, editId), payload);
+      } else {
+        await fs.addDoc(colRef, payload);
       }
     }
 
-    function bindEvents() {
-      el('roomSelect').onchange = (e) => subscribeRoom(e.target.value);
-      el('clearDateBtn').onclick = () => {
-        el('filterFromDate').value = '';
-        el('filterToDate').value = '';
+    async function deleteEntry(kind, id) {
+      if (!canEdit() || !id) return;
+      if (isLocalRoom) {
+        const list = loadLocal(activeRoomId, kind).filter((item) => item.id !== id);
+        saveLocal(activeRoomId, kind, list);
+        if (kind === 'donations') donations = list;
+        if (kind === 'expenses') expenses = list;
         render();
-      };
-      ['filterEvent', 'filterYear', 'filterFromDate', 'filterToDate'].forEach(id => {
-        el(id).addEventListener('change', render);
-      });
+        return;
+      }
+      await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, kind, id));
+    }
 
-      el('eventInput').onchange = (e) => {
-        el('customEventWrap').style.display = e.target.value === '__ADD_NEW__' ? '' : 'none';
-      };
-      el('expEventInput').onchange = (e) => {
-        el('customExpEventWrap').style.display = e.target.value === '__ADD_NEW__' ? '' : 'none';
-      };
+    async function initFirebase() {
+      const [{ initializeApp }, authPkg, fsPkg] = await Promise.all([
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
+        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
+      ]);
 
-      el('cancelChandaEditBtn').onclick = resetChandaEdit;
-      el('cancelExpenseEditBtn').onclick = resetExpenseEdit;
+      authMod = authPkg;
+      fs = fsPkg;
+      app = initializeApp(FIREBASE_CONFIG);
+      auth = authMod.getAuth(app);
+      db = fs.getFirestore(app);
 
-      el('newRoomBtn').onclick = async () => {
-        const name = prompt('Naye room ka naam likhein:');
-        if (!name || !currentUser) return;
-        if (isLocalRoom) {
-          const id = `local-${Date.now().toString(36)}`;
-          const room = { id, name: name.trim(), ownerUid: currentUser.uid, editors: [currentUser.uid], editorEmails: [] };
-          myRooms.push(room);
-          saveLocal(currentUser.uid, 'rooms', myRooms);
-          el('roomSelect').insertAdjacentHTML('beforeend', `<option value="${id}">${esc(room.name)}</option>`);
-          el('roomSelect').value = id;
-          await subscribeRoom(id);
+      authMod.onAuthStateChanged(auth, async (user) => {
+        currentUser = user;
+        stopListeners();
+
+        if (!user) {
+          el('loginGate').style.display = '';
+          el('appShell').style.display = 'none';
+          el('userStatus').textContent = 'Login required';
+          el('loginBtn').style.display = '';
+          el('logoutBtn').style.display = 'none';
+          el('rolePill').style.display = 'none';
           return;
         }
-        const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
+
+        el('loginGate').style.display = 'none';
+        el('appShell').style.display = '';
+        el('userStatus').textContent = user.email || user.displayName || 'Signed in';
+        el('loginBtn').style.display = 'none';
+        el('logoutBtn').style.display = '';
+        await loadUserRooms(user.uid);
+      });
+    }
+
+    function bindEvents() {
+      const doLogin = async () => {
+        const provider = new authMod.GoogleAuthProvider();
+        await authMod.signInWithPopup(auth, provider);
+      };
+      el('loginBtn').addEventListener('click', () => doLogin().catch((e) => showBanner(e.message)));
+      el('gateLoginBtn').addEventListener('click', () => doLogin().catch((e) => showBanner(e.message)));
+      el('logoutBtn').addEventListener('click', () => authMod.signOut(auth));
+
+      el('roomSelect').addEventListener('change', (e) => subscribeRoom(e.target.value));
+
+      el('newRoomBtn').addEventListener('click', async () => {
+        if (!currentUser) return;
+        const name = prompt('Naye room ka naam likhein:');
+        if (!name?.trim()) return;
+        const roomData = {
           name: name.trim(),
           ownerUid: currentUser.uid,
-          ownerEmail: currentUser.email,
+          ownerEmail: currentUser.email || '',
           editors: [currentUser.uid],
-          editorEmails: [(currentUser.email || '').toLowerCase()],
+          editorEmails: currentUser.email ? [currentUser.email.toLowerCase()] : [],
           isPublicView: true,
           createdAt: Date.now()
-        });
-        await loadUserRooms(currentUser.uid);
-        el('roomSelect').value = ref.id;
-        await subscribeRoom(ref.id);
-      };
-
-      el('renameRoomBtn').onclick = async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const name = prompt('Naya room naam:', activeRoom.name || '');
-        if (!name) return;
-        activeRoom.name = name.trim();
-        if (isLocalRoom) {
-          myRooms = myRooms.map(r => r.id === activeRoomId ? activeRoom : r);
-          saveLocal(currentUser.uid, 'rooms', myRooms);
-        } else {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: activeRoom.name });
-        }
-        syncRoomOptionName(activeRoomId, activeRoom.name);
-      };
-
-      el('deleteRoomBtn').onclick = async () => {
-        if (!isOwner() || !activeRoomId) return;
-        if (!confirm(`Room "${activeRoom.name}" delete karna hai?`)) return;
-        if (isLocalRoom) {
-          myRooms = myRooms.filter(r => r.id !== activeRoomId);
-          saveLocal(currentUser.uid, 'rooms', myRooms);
-          localStorage.removeItem(localKey(activeRoomId, 'donations'));
-          localStorage.removeItem(localKey(activeRoomId, 'expenses'));
-          localStorage.removeItem(localKey(activeRoomId, 'members'));
+        };
+        try {
+          const ref = await fs.addDoc(fs.collection(db, 'rooms'), roomData);
           await loadUserRooms(currentUser.uid);
-          return;
+          el('roomSelect').value = ref.id;
+          await subscribeRoom(ref.id);
+        } catch (err) {
+          showBanner('Room create error: ' + err.message);
         }
+      });
+
+      el('renameRoomBtn').addEventListener('click', async () => {
+        if (!isOwner() || isLocalRoom) return;
+        const name = prompt('Naya room naam:', activeRoom?.name || '');
+        if (!name?.trim()) return;
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: name.trim() });
+        activeRoom.name = name.trim();
+        syncRoomOptionName(activeRoomId, name.trim());
+      });
+
+      el('deleteRoomBtn').addEventListener('click', async () => {
+        if (!isOwner() || isLocalRoom) return;
+        if (!confirm(`"${activeRoom?.name || activeRoomId}" delete karna hai?`)) return;
         await deleteSubcollectionDocs(activeRoomId, 'donations');
         await deleteSubcollectionDocs(activeRoomId, 'expenses');
         await deleteSubcollectionDocs(activeRoomId, 'members');
         await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
         await loadUserRooms(currentUser.uid);
-      };
+      });
 
-      el('copyShareBtn').onclick = async () => {
-        if (!activeRoomId) return;
+      el('copyShareBtn').addEventListener('click', async () => {
         const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
-        try { await navigator.clipboard.writeText(url); alert('View-Only Link copy ho gaya!'); }
-        catch { prompt('Link copy karein:', url); }
-      };
+        await navigator.clipboard?.writeText(url);
+        showBanner('View-only link copy ho gaya: ' + url);
+      });
 
-      el('syncLocalBtn').onclick = async () => {
-        if (!currentUser || isLocalRoom || !activeRoomId) return;
-        const localId = `local-${currentUser.uid.slice(0,8)}`;
-        const ld = loadLocal(localId, 'donations');
-        const le = loadLocal(localId, 'expenses');
-        for (const x of ld) await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), { ...x, createdAt: x.createdAt || Date.now() });
-        for (const x of le) await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), { ...x, createdAt: x.createdAt || Date.now() });
-        alert('Local backup cloud mein sync ho gaya.');
+      el('syncLocalBtn').addEventListener('click', async () => {
+        if (!currentUser || isLocalRoom || !canEdit()) return;
+        const localId = `local-${currentUser.uid.slice(0, 8)}`;
+        const localD = loadLocal(localId, 'donations');
+        const localE = loadLocal(localId, 'expenses');
+        await Promise.all([
+          ...localD.map(({ id, ...rest }) => fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), rest)),
+          ...localE.map(({ id, ...rest }) => fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), rest))
+        ]);
+        localStorage.removeItem(localKey(localId, 'donations'));
+        localStorage.removeItem(localKey(localId, 'expenses'));
         render();
-      };
+      });
 
-      el('sendOtpBtn').onclick = () => {
-        const email = (el('editorEmailInput').value || '').trim().toLowerCase();
-        if (!email) return alert('Email ID dalein.');
+      el('sendOtpBtn').addEventListener('click', () => {
+        const email = el('editorEmailInput').value.trim().toLowerCase();
+        if (!email) return;
         pendingOtpEmail = email;
         pendingOtpCode = String(Math.floor(100000 + Math.random() * 900000));
         el('otpCodeInput').style.display = '';
         el('verifyOtpBtn').style.display = '';
-        el('otpStatus').textContent = `Demo OTP generated for ${email}: ${pendingOtpCode} (Backend email service ke bina yeh local preview hai).`;
-      };
+        el('otpStatus').textContent = `Demo OTP generated for ${email}: ${pendingOtpCode} (production mein backend email bhejein).`;
+      });
 
-      el('verifyOtpBtn').onclick = async () => {
-        if (!isOwner() || !pendingOtpEmail) return;
-        if (el('otpCodeInput').value.trim() !== pendingOtpCode) return alert('OTP match nahi hua.');
-        const list = [...new Set([...(activeRoom.editorEmails || []), pendingOtpEmail])];
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: list });
-        activeRoom.editorEmails = list;
+      el('verifyOtpBtn').addEventListener('click', async () => {
+        if (!isOwner() || isLocalRoom) return;
+        if (el('otpCodeInput').value.trim() !== pendingOtpCode) {
+          el('otpStatus').textContent = 'OTP match nahi hua.';
+          return;
+        }
+        const nextEmails = [...new Set([...(activeRoom.editorEmails || []), pendingOtpEmail])];
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: nextEmails });
+        activeRoom.editorEmails = nextEmails;
         el('otpStatus').textContent = `${pendingOtpEmail} ko editor rights mil gaye.`;
         el('otpCodeInput').value = '';
-      };
+      });
 
-      el('profileForm').onsubmit = async (e) => {
+      el('profileForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!isOwner()) return;
-        const item = { name: el('memberNameInput').value.trim(), phone: el('memberPhoneInput').value.trim(), createdAt: Date.now() };
-        if (!item.name || !item.phone) return;
+        const contact = {
+          name: el('memberNameInput').value.trim(),
+          phone: el('memberPhoneInput').value.trim(),
+          createdAt: Date.now()
+        };
         if (isLocalRoom) {
-          members.push({ id: String(Date.now()), ...item });
+          members = [...members, { id: `m_${Date.now()}`, ...contact }];
           saveLocal(activeRoomId, 'members', members);
           renderMembers();
         } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'members'), item);
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'members'), contact);
         }
-        el('profileForm').reset();
-      };
+        e.target.reset();
+      });
 
-      el('membersList').onclick = async (e) => {
+      el('membersList').addEventListener('click', async (e) => {
         const id = e.target.dataset.delMember;
         if (!id || !isOwner()) return;
         if (isLocalRoom) {
-          members = members.filter(m => m.id !== id);
+          members = members.filter((m) => m.id !== id);
           saveLocal(activeRoomId, 'members', members);
           renderMembers();
         } else {
           await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', id));
         }
-      };
+      });
 
-      el('chandaForm').onsubmit = async (e) => {
+      el('eventInput').addEventListener('change', (e) => {
+        el('customEventWrap').style.display = e.target.value === '__ADD_NEW__' ? '' : 'none';
+      });
+      el('expEventInput').addEventListener('change', (e) => {
+        el('customExpEventWrap').style.display = e.target.value === '__ADD_NEW__' ? '' : 'none';
+      });
+
+      el('chandaForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!canEdit()) return;
-        let ev = el('eventInput').value;
-        if (ev === '__ADD_NEW__') ev = el('customEventInput').value.trim() || 'General';
-        const phoneRaw = el('phoneInput').value.trim();
+        const phone = el('phoneInput').value.trim();
         const payload = {
           date: el('dateInput').value || todayIso(),
+          event: getEventValue('eventInput', 'customEventInput'),
           year: Number(el('yearInput').value || new Date().getFullYear()),
-          event: ev,
           donorName: el('nameInput').value.trim(),
-          phoneMasked: maskPhone(phoneRaw),
+          phone,
+          phoneMasked: maskPhone(phone),
           amount: Number(el('amountInput').value),
           mode: el('modeInput').value,
           createdAt: Date.now()
         };
-        if (isLocalRoom) {
-          if (editingChandaId) donations = donations.map(x => x.id === editingChandaId ? { ...x, ...payload } : x);
-          else donations.unshift({ id: String(Date.now()), ...payload });
-          saveLocal(activeRoomId, 'donations', donations);
-          render();
-        } else if (editingChandaId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'donations', editingChandaId), payload);
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), payload);
-        }
+        if (editingChandaId) delete payload.createdAt;
+        await saveEntry('donations', payload, editingChandaId);
         resetChandaEdit();
-      };
+      });
+      el('cancelChandaEditBtn').addEventListener('click', resetChandaEdit);
 
-      el('expenseForm').onsubmit = async (e) => {
+      el('expenseForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!canEdit()) return;
-        let ev = el('expEventInput').value;
-        if (ev === '__ADD_NEW__') ev = el('customExpEventInput').value.trim() || 'General';
         const payload = {
           date: el('expDateInput').value || todayIso(),
+          event: getEventValue('expEventInput', 'customExpEventInput'),
           year: Number(el('expYearInput').value || new Date().getFullYear()),
-          event: ev,
           title: el('expTitleInput').value.trim(),
           amount: Number(el('expAmountInput').value),
           mode: el('expModeInput').value,
           createdAt: Date.now()
         };
-        if (isLocalRoom) {
-          if (editingExpenseId) expenses = expenses.map(x => x.id === editingExpenseId ? { ...x, ...payload } : x);
-          else expenses.unshift({ id: String(Date.now()), ...payload });
-          saveLocal(activeRoomId, 'expenses', expenses);
-          render();
-        } else if (editingExpenseId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'expenses', editingExpenseId), payload);
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), payload);
-        }
+        if (editingExpenseId) delete payload.createdAt;
+        await saveEntry('expenses', payload, editingExpenseId);
         resetExpenseEdit();
-      };
+      });
+      el('cancelExpenseEditBtn').addEventListener('click', resetExpenseEdit);
 
-      const onTableClick = async (e) => {
-        const editCol = e.target.dataset.edit;
-        const delCol = e.target.dataset.del;
-        const id = e.target.dataset.id;
-        if (!id || !canEdit()) return;
+      const handleTableAction = async (e) => {
+        const btn = e.target.closest('button[data-edit], button[data-del]');
+        if (!btn || !canEdit()) return;
+        const kind = btn.dataset.edit || btn.dataset.del;
+        const id = btn.dataset.id;
 
-        if (editCol === 'donations') {
-          const item = donations.find(x => x.id === id);
+        if (btn.dataset.del) {
+          if (confirm('Entry delete karni hai?')) await deleteEntry(kind, id);
+          return;
+        }
+
+        if (kind === 'donations') {
+          const item = donations.find((x) => x.id === id);
           if (!item) return;
           editingChandaId = id;
           el('chandaFormTitle').textContent = 'Edit Chanda Entry';
           el('saveChandaBtn').textContent = 'Update Chanda';
           el('cancelChandaEditBtn').style.display = '';
-          el('dateInput').value = entryDate(item);
+          el('dateInput').value = entryDate(item) || todayIso();
+          el('eventInput').value = BASE_EVENTS.includes(item.event) ? item.event : '__ADD_NEW__';
+          el('customEventWrap').style.display = el('eventInput').value === '__ADD_NEW__' ? '' : 'none';
+          el('customEventInput').value = BASE_EVENTS.includes(item.event) ? '' : item.event;
           el('yearInput').value = item.year;
-          el('eventInput').value = BASE_EVENTS.includes(item.event) ? item.event : 'Ganpati';
           el('nameInput').value = item.donorName || '';
-          el('phoneInput').value = item.phoneMasked || '';
+          el('phoneInput').value = item.phone || '';
           el('amountInput').value = item.amount || '';
           el('modeInput').value = item.mode || 'UPI';
-        } else if (editCol === 'expenses') {
-          const item = expenses.find(x => x.id === id);
+        } else {
+          const item = expenses.find((x) => x.id === id);
           if (!item) return;
           editingExpenseId = id;
           el('expenseFormTitle').textContent = 'Edit Kharcha Entry';
           el('saveExpenseBtn').textContent = 'Update Kharcha';
           el('cancelExpenseEditBtn').style.display = '';
-          el('expDateInput').value = entryDate(item);
+          el('expDateInput').value = entryDate(item) || todayIso();
+          el('expEventInput').value = BASE_EVENTS.includes(item.event) ? item.event : '__ADD_NEW__';
+          el('customExpEventWrap').style.display = el('expEventInput').value === '__ADD_NEW__' ? '' : 'none';
+          el('customExpEventInput').value = BASE_EVENTS.includes(item.event) ? '' : item.event;
           el('expYearInput').value = item.year;
-          el('expEventInput').value = BASE_EVENTS.includes(item.event) ? item.event : 'Ganpati';
           el('expTitleInput').value = item.title || '';
           el('expAmountInput').value = item.amount || '';
           el('expModeInput').value = item.mode || 'Cash';
-        } else if (delCol) {
-          if (!confirm('Entry delete karni hai?')) return;
-          if (isLocalRoom) {
-            if (delCol === 'donations') donations = donations.filter(x => x.id !== id);
-            else expenses = expenses.filter(x => x.id !== id);
-            saveLocal(activeRoomId, delCol, delCol === 'donations' ? donations : expenses);
-            render();
-          } else {
-            await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, delCol, id));
-          }
         }
       };
 
-      el('chandaBody').onclick = onTableClick;
-      el('expenseBody').onclick = onTableClick;
+      el('chandaBody').addEventListener('click', handleTableAction);
+      el('expenseBody').addEventListener('click', handleTableAction);
 
-      document.querySelectorAll('[data-policy]').forEach(btn => {
-        btn.onclick = () => {
+      ['filterEvent', 'filterYear', 'filterFromDate', 'filterToDate'].forEach((id) => {
+        el(id).addEventListener('change', render);
+      });
+      el('clearDateBtn').addEventListener('click', () => {
+        el('filterFromDate').value = '';
+        el('filterToDate').value = '';
+        render();
+      });
+
+      document.querySelectorAll('[data-policy]').forEach((btn) => {
+        btn.addEventListener('click', () => {
           const p = POLICY_CONTENT[btn.dataset.policy];
           if (!p) return;
           el('policyTitle').textContent = p.title;
           el('policyBody').innerHTML = p.html;
           el('policyModal').style.display = 'flex';
-        };
+        });
       });
-      el('closePolicyBtn').onclick = () => { el('policyModal').style.display = 'none'; };
-      el('policyModal').onclick = (e) => { if (e.target === el('policyModal')) el('policyModal').style.display = 'none'; };
-    }
-
-    async function init() {
-      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
-      authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
-      fs = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
-      app = initializeApp(FIREBASE_CONFIG);
-      auth = authMod.getAuth(app);
-      await authMod.setPersistence(auth, authMod.browserLocalPersistence);
-      db = fs.getFirestore(app);
-
-      const signIn = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
-      el('loginBtn').onclick = signIn;
-      el('gateLoginBtn').onclick = signIn;
-      el('logoutBtn').onclick = () => authMod.signOut(auth);
-
-      resetChandaEdit();
-      resetExpenseEdit();
-      bindEvents();
-
-      authMod.onAuthStateChanged(auth, async (user) => {
-        currentUser = user;
-        stopListeners();
-        if (user) {
-          el('userStatus').textContent = user.email || user.displayName || 'Signed in';
-          el('loginBtn').style.display = 'none';
-          el('logoutBtn').style.display = '';
-          el('loginGate').style.display = 'none';
-          el('appShell').style.display = '';
-          await loadUserRooms(user.uid);
-        } else {
-          activeRoom = null;
-          myRooms = [];
-          donations = [];
-          expenses = [];
-          members = [];
-          el('userStatus').textContent = 'Login required';
-          el('loginBtn').style.display = '';
-          el('logoutBtn').style.display = 'none';
-          el('rolePill').style.display = 'none';
-          el('loginGate').style.display = '';
-          el('appShell').style.display = 'none';
-        }
+      el('closePolicyBtn').addEventListener('click', () => {
+        el('policyModal').style.display = 'none';
+      });
+      el('policyModal').addEventListener('click', (e) => {
+        if (e.target === el('policyModal')) el('policyModal').style.display = 'none';
       });
     }
 
-    init().catch((err) => {
-      console.error(err);
-      showBanner('App init error: ' + err.message);
-    });
+    el('dateInput').value = todayIso();
+    el('expDateInput').value = todayIso();
+    bindEvents();
+    initFirebase().catch((err) => showBanner('Init failed: ' + err.message));
   </script>
 </body>
 </html>
