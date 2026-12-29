@@ -37,8 +37,11 @@
     .member-chip { display: inline-flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
     .member-del { background: #fee2e2; color: #991b1b; padding: 2px 8px; font-size: 11px; border-radius: 999px; }
     .note { font-size: 12px; color: #6b7280; margin-top: 6px; }
+    footer { max-width: 1160px; margin: 12px auto 32px; padding: 0 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: #4b5563; }
+    .link-btn { background: none; border: none; color: #b45309; font-weight: 700; padding: 0; text-decoration: underline; }
     .modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
-    .modal-box { background: #fff; border-radius: 16px; max-width: 480px; width: 100%; padding: 22px; box-shadow: 0 20px 45px rgba(0,0,0,0.25); display: grid; gap: 12px; }
+    .modal-box { background: #fff; border-radius: 16px; max-width: 520px; width: 100%; padding: 22px; box-shadow: 0 20px 45px rgba(0,0,0,0.25); display: grid; gap: 12px; max-height: 85vh; overflow-y: auto; }
+    .consent-bar { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 1120px; margin: 0 auto; background: #111827; color: #fff; border-radius: 14px; padding: 14px 18px; display: none; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; z-index: 50; box-shadow: 0 14px 30px rgba(0,0,0,0.25); }
   </style>
 </head>
 <body>
@@ -58,7 +61,7 @@
     <section class="card" style="text-align:center; padding:36px;">
       <h1 style="margin:0 0 10px; font-size:28px;">Chanda Ledger — Tyohar &amp; Chanda Hisab</h1>
       <p style="color:#4b5563; max-width:640px; margin:0 auto 18px;">
-        Apni Google ID se login karein. Har user ka data alag rahega — aap apne tyohar ka room bana sakte hain, entries sambhal sakte hain aur view-only link share kar sakte hain.
+        Apni Google ID se login karein. Har user ka data alag rahega — pehle tyohar ka type chunein, room banayein, entries save karein aur view-only link share karein.
       </p>
       <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
     </section>
@@ -207,9 +210,28 @@
     </section>
   </main>
 
+  <footer>
+    <span>Chanda Ledger • Support: athakor00909@gmail.com</span>
+    <div class="row">
+      <button id="openPrivacyBtn" class="link-btn" type="button">Privacy Policy</button>
+      <button id="openTermsBtn" class="link-btn" type="button">Terms &amp; Conditions</button>
+    </div>
+  </footer>
+
+  <div id="consentBar" class="consent-bar">
+    <span style="font-size:13px; max-width:760px;">
+      Is website par cookies/local storage aur advertising partners (jaise Google AdSense) ka use ho sakta hai. Aage badhne ke liye Privacy Policy aur Terms accept karein.
+    </span>
+    <div class="row">
+      <button id="consentPolicyBtn" class="btn-secondary btn-sm" type="button">Privacy Policy</button>
+      <button id="consentAcceptBtn" class="btn-primary btn-sm" type="button">Accept &amp; Continue</button>
+    </div>
+  </div>
+
+  <!-- Create Room / First-Login Chanda Type Modal -->
   <div id="roomModal" class="modal-backdrop">
     <div class="modal-box">
-      <h3 style="margin:0;">Naya Room Banayein</h3>
+      <h3 id="roomModalTitle" style="margin:0;">Aap kis type ka chanda le rahe ho?</h3>
       <label>Tyohar / Room Chunein
         <select id="presetRoomSelect">
           <option value="Ganesh Utsav (Ganesh Chaturthi)">Ganesh Utsav (Ganesh Chaturthi)</option>
@@ -228,6 +250,7 @@
     </div>
   </div>
 
+  <!-- Yes/No Confirm Modal -->
   <div id="confirmModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 id="confirmTitle" style="margin:0;">Confirm</h3>
@@ -236,6 +259,17 @@
       <div class="row" style="justify-content:flex-end;">
         <button id="confirmNoBtn" class="btn-secondary" type="button">No</button>
         <button id="confirmYesBtn" class="btn-expense" type="button">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Legal Modal -->
+  <div id="legalModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 id="legalTitle" style="margin:0;">Privacy Policy</h3>
+      <div id="legalBody" style="font-size:14px; line-height:1.55; color:#374151;"></div>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="closeLegalBtn" class="btn-primary" type="button">Close</button>
       </div>
     </div>
   </div>
@@ -250,6 +284,7 @@
       appId: "1:44084396160:web:b08c435bbab1e9931a6665"
     };
     const SUPER_ADMIN_EMAIL = 'athakor00909@gmail.com';
+    const CONSENT_KEY = 'chanda_consent_v1';
     const params = new URLSearchParams(location.search);
     const sharedRoomId = params.get('room');
 
@@ -289,6 +324,26 @@
     function stopRoomListeners() {
       [unsubD, unsubE, unsubM, unsubRC].forEach((fn) => fn && fn());
       unsubD = unsubE = unsubM = unsubRC = null;
+    }
+
+    function openLegal(type) {
+      if (type === 'privacy') {
+        el('legalTitle').textContent = 'Privacy Policy';
+        el('legalBody').innerHTML = `
+          <p><strong>1. Data Collection:</strong> Google login se aapka email/UID aur aapke banaye rooms, chanda/kharcha entries, contacts aur public comments Firestore mein store hote hain.</p>
+          <p><strong>2. Phone Privacy:</strong> Donor ka phone number sirf Room Owner ko dikhta hai; view-only/editors ke liye masked rehta hai.</p>
+          <p><strong>3. Ads &amp; Cookies:</strong> Future ads (jaise Google AdSense) ke liye cookies ya local storage ka upyog ho sakta hai. Ad personalization aap Google Ad Settings se manage kar sakte hain.</p>
+          <p><strong>4. Contact:</strong> Data removal ya queries ke liye athakor00909@gmail.com par sampark karein.</p>
+        `;
+      } else {
+        el('legalTitle').textContent = 'Terms & Conditions';
+        el('legalBody').innerHTML = `
+          <p><strong>1. Responsibility:</strong> Room Owner aur invited editors apne chanda, kharcha aur contact entries ki accuracy ke liye zimmedar hain.</p>
+          <p><strong>2. Public Comments:</strong> Public comments sabko dikhte hain; abusive ya spam content delete kiya ja sakta hai.</p>
+          <p><strong>3. Availability:</strong> Service "as-is" basis par milti hai; owner apne rooms ka backup rakhein.</p>
+        `;
+      }
+      el('legalModal').style.display = 'flex';
     }
 
     function openConfirm({ title, message, inputValue = null, yesText = 'Yes', isDanger = true }) {
@@ -467,6 +522,16 @@
       render();
     }
 
+    function openRoomModal(isFirstLogin = false) {
+      el('roomModalTitle').textContent = isFirstLogin
+        ? 'Aap kis type ka chanda le rahe ho?'
+        : 'Naya Room Banayein';
+      el('presetRoomSelect').value = 'Ganesh Utsav (Ganesh Chaturthi)';
+      el('manualRoomWrap').style.display = 'none';
+      el('manualRoomInput').value = '';
+      el('roomModal').style.display = 'flex';
+    }
+
     async function loadRoomsForUser(user) {
       const map = new Map();
       const emailLower = (user.email || '').toLowerCase();
@@ -507,6 +572,10 @@
       const target = (sharedRoomId && opts.some((r) => r.id === sharedRoomId)) ? sharedRoomId : (opts[0]?.id || '');
       el('roomSelect').value = target;
       await subscribeRoom(target);
+
+      if (!myRooms.length && !sharedRoomId) {
+        openRoomModal(true);
+      }
     }
 
     async function postComment(text, author, mode) {
@@ -564,18 +633,23 @@
     }
 
     function bind() {
+      if (!localStorage.getItem(CONSENT_KEY)) el('consentBar').style.display = 'flex';
+      el('consentAcceptBtn').addEventListener('click', () => {
+        localStorage.setItem(CONSENT_KEY, 'accepted');
+        el('consentBar').style.display = 'none';
+      });
+      el('consentPolicyBtn').addEventListener('click', () => openLegal('privacy'));
+      el('openPrivacyBtn').addEventListener('click', () => openLegal('privacy'));
+      el('openTermsBtn').addEventListener('click', () => openLegal('terms'));
+      el('closeLegalBtn').addEventListener('click', () => { el('legalModal').style.display = 'none'; });
+
       const doLogin = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
       el('loginBtn').addEventListener('click', () => doLogin().catch((e) => showBanner(e.message, true)));
       el('gateLoginBtn').addEventListener('click', () => doLogin().catch((e) => alert(e.message)));
       el('logoutBtn').addEventListener('click', () => authMod.signOut(auth));
       el('roomSelect').addEventListener('change', (e) => subscribeRoom(e.target.value));
 
-      el('newRoomBtn').addEventListener('click', () => {
-        el('presetRoomSelect').value = 'Ganesh Utsav (Ganesh Chaturthi)';
-        el('manualRoomWrap').style.display = 'none';
-        el('manualRoomInput').value = '';
-        el('roomModal').style.display = 'flex';
-      });
+      el('newRoomBtn').addEventListener('click', () => openRoomModal(false));
       el('presetRoomSelect').addEventListener('change', (e) => {
         el('manualRoomWrap').style.display = e.target.value === '__MANUAL__' ? '' : 'none';
       });
