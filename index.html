@@ -115,12 +115,11 @@
 
       <div id="editorBox" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid #e5e7eb;">
         <div class="row">
-          <input id="editorEmailInput" type="email" placeholder="Editor ka Email ID dalein" style="width:240px;" />
-          <button id="sendOtpBtn" class="btn-secondary" type="button">Send OTP</button>
-          <input id="otpCodeInput" type="text" placeholder="6-digit OTP" style="width:130px; display:none;" maxlength="6" />
-          <button id="verifyOtpBtn" class="btn-primary" type="button" style="display:none;">Verify &amp; Give Edit Rights</button>
+          <input id="editorEmailInput" type="email" placeholder="Editor ka Gmail/Email ID dalein" style="width:260px;" />
+          <button id="addEditorBtn" class="btn-primary" type="button">Allow Edit Rights</button>
         </div>
-        <div id="otpStatus" class="note">Real email delivery &amp; verification ke liye Cloud Function / email service jodni hogi; abhi invite record save hota hai.</div>
+        <div id="editorList" class="members-list" style="margin-top:8px;"></div>
+        <div id="editorStatus" class="note">Browser se direct OTP email nahi jaata. Yahan email add karein; jab wo user usi Gmail se Google Login karega toh automatic Edit rights mil jayenge.</div>
       </div>
     </section>
 
@@ -237,6 +236,16 @@
         </table>
       </div>
     </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 10px;">Public Comments &amp; Replies (Sabko Dikhega)</h3>
+      <form id="commentForm" class="row" style="margin-bottom:14px;">
+        <input id="commentAuthorInput" type="text" placeholder="Aapka naam (optional)" style="width:200px;" />
+        <input id="commentTextInput" type="text" placeholder="Problem ya comment likhein..." required style="flex:1; min-width:240px;" />
+        <button class="btn-primary" type="submit">Post Comment</button>
+      </form>
+      <div id="commentsList" style="display:grid; gap:12px;"></div>
+    </section>
   </main>
 
   <footer>
@@ -314,11 +323,10 @@
     let donations = [];
     let expenses = [];
     let members = [];
-    let pendingOtpEmail = '';
-    let pendingOtpCode = '';
+    let comments = [];
     let editingChandaId = null;
     let editingExpenseId = null;
-    let unsubD = null, unsubE = null, unsubM = null;
+    let unsubD = null, unsubE = null, unsubM = null, unsubC = null;
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -352,8 +360,8 @@
     }
 
     function stopListeners() {
-      [unsubD, unsubE, unsubM].forEach((fn) => { if (fn) fn(); });
-      unsubD = unsubE = unsubM = null;
+      [unsubD, unsubE, unsubM, unsubC].forEach((fn) => { if (fn) fn(); });
+      unsubD = unsubE = unsubM = unsubC = null;
     }
 
     function showBanner(msg) {
@@ -417,6 +425,21 @@
       return loadLocal(localId, 'donations').length > 0 || loadLocal(localId, 'expenses').length > 0;
     }
 
+    function renderEditors() {
+      const owner = isOwner();
+      const list = activeRoom?.editorEmails || [];
+      if (!list.length) {
+        el('editorList').innerHTML = '<span class="note">Abhi koi extra editor email add nahi hai.</span>';
+        return;
+      }
+      el('editorList').innerHTML = list.map((email) => `
+        <span class="member-chip">
+          <strong>${esc(email)}</strong>
+          ${owner ? `<button class="member-del" type="button" data-del-editor="${esc(email)}">Remove</button>` : ''}
+        </span>
+      `).join('');
+    }
+
     function renderMembers() {
       const owner = isOwner();
       if (!members.length) {
@@ -428,6 +451,43 @@
           <strong>${esc(m.name || m.email || 'Member')}</strong> • ${esc(m.phone || 'No phone')}
           ${owner ? `<button class="member-del" type="button" data-del-member="${esc(m.id)}">Delete</button>` : ''}
         </span>
+      `).join('');
+    }
+
+    function renderComments() {
+      const canReply = canEdit();
+      const owner = isOwner();
+      const box = el('commentsList');
+      if (!box) return;
+      if (!comments.length) {
+        box.innerHTML = '<span class="note">Abhi koi comment nahi hai. Pehla comment aap likhein!</span>';
+        return;
+      }
+
+      box.innerHTML = comments.map((c) => `
+        <div class="card" style="padding:12px; background:#f9fafb;">
+          <div class="row" style="justify-content:space-between;">
+            <strong>${esc(c.author || 'Visitor')}</strong>
+            <div class="row" style="gap:8px;">
+              <span class="note">${esc(entryDate(c) || '')}</span>
+              ${(owner || (currentUser && c.authorUid === currentUser.uid)) ? `<button class="member-del" type="button" data-del-comment="${esc(c.id)}">Delete</button>` : ''}
+            </div>
+          </div>
+          <p style="margin:6px 0 10px;">${esc(c.text)}</p>
+          <div style="display:grid; gap:6px; margin-left:14px; border-left:2px solid #e5e7eb; padding-left:10px;">
+            ${(c.replies || []).map((r) => `
+              <div style="font-size:13px;">
+                <strong>${esc(r.author || 'Admin')}:</strong> ${esc(r.text)}
+              </div>
+            `).join('')}
+          </div>
+          ${canReply ? `
+            <form class="row reply-form" data-comment-id="${esc(c.id)}" style="margin-top:10px;">
+              <input type="text" name="reply" placeholder="Reply likhein..." required style="flex:1; min-width:180px;" />
+              <button class="btn-secondary btn-sm" type="submit">Reply</button>
+            </form>
+          ` : ''}
+        </div>
       `).join('');
     }
 
@@ -451,10 +511,12 @@
       if (activeRoom) {
         el('rolePill').style.display = '';
         el('rolePill').textContent = isLocalRoom ? 'Local' : owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
-        if (!editable) showBanner('View-Only Mode: Aap sirf total balance, kisne chanda diya, kaha kharcha hua aur admin contacts dekh sakte hain.');
+        if (!editable) showBanner('View-Only Mode: Aap sirf total balance, kisne chanda diya, kaha kharcha hua, admin contacts aur comments dekh sakte hain.');
       }
 
+      renderEditors();
       renderMembers();
+      renderComments();
 
       const evAll = [...new Set([...BASE_EVENTS, ...donations.map(x=>x.event), ...expenses.map(x=>x.event)].filter(Boolean))];
       const prevEv = el('filterEvent').value;
@@ -521,6 +583,7 @@
       donations = [];
       expenses = [];
       members = [];
+      comments = [];
       resetChandaEdit();
       resetExpenseEdit();
       isLocalRoom = roomId.startsWith('local-');
@@ -533,6 +596,7 @@
         donations = loadLocal(roomId, 'donations');
         expenses = loadLocal(roomId, 'expenses');
         members = loadLocal(roomId, 'members');
+        comments = loadLocal(roomId, 'comments');
         render();
         return;
       }
@@ -568,6 +632,11 @@
       unsubM = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'members'), (s) => {
         members = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
         renderMembers();
+      }, () => {});
+
+      unsubC = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'comments'), (s) => {
+        comments = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+        renderComments();
       }, () => {});
 
       render();
@@ -767,6 +836,7 @@
         await deleteSubcollectionDocs(activeRoomId, 'donations');
         await deleteSubcollectionDocs(activeRoomId, 'expenses');
         await deleteSubcollectionDocs(activeRoomId, 'members');
+        await deleteSubcollectionDocs(activeRoomId, 'comments');
         await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
         await loadUserRooms(currentUser.uid);
       });
@@ -791,27 +861,25 @@
         render();
       });
 
-      el('sendOtpBtn').addEventListener('click', () => {
+      el('addEditorBtn').addEventListener('click', async () => {
+        if (!isOwner() || isLocalRoom) return;
         const email = el('editorEmailInput').value.trim().toLowerCase();
         if (!email) return;
-        pendingOtpEmail = email;
-        pendingOtpCode = String(Math.floor(100000 + Math.random() * 900000));
-        el('otpCodeInput').style.display = '';
-        el('verifyOtpBtn').style.display = '';
-        el('otpStatus').textContent = `Demo OTP generated for ${email}: ${pendingOtpCode} (production mein backend email bhejein).`;
-      });
-
-      el('verifyOtpBtn').addEventListener('click', async () => {
-        if (!isOwner() || isLocalRoom) return;
-        if (el('otpCodeInput').value.trim() !== pendingOtpCode) {
-          el('otpStatus').textContent = 'OTP match nahi hua.';
-          return;
-        }
-        const nextEmails = [...new Set([...(activeRoom.editorEmails || []), pendingOtpEmail])];
+        const nextEmails = [...new Set([...(activeRoom.editorEmails || []), email])];
         await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: nextEmails });
         activeRoom.editorEmails = nextEmails;
-        el('otpStatus').textContent = `${pendingOtpEmail} ko editor rights mil gaye.`;
-        el('otpCodeInput').value = '';
+        el('editorEmailInput').value = '';
+        el('editorStatus').textContent = `${email} ko Edit rights de diye gaye.`;
+        renderEditors();
+      });
+
+      el('editorList').addEventListener('click', async (e) => {
+        const email = e.target.dataset.delEditor;
+        if (!email || !isOwner() || isLocalRoom) return;
+        const nextEmails = (activeRoom.editorEmails || []).filter((x) => x !== email);
+        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: nextEmails });
+        activeRoom.editorEmails = nextEmails;
+        renderEditors();
       });
 
       el('profileForm').addEventListener('submit', async (e) => {
@@ -841,6 +909,71 @@
           renderMembers();
         } else {
           await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', id));
+        }
+      });
+
+      el('commentForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const text = el('commentTextInput').value.trim();
+        if (!text || !activeRoomId) return;
+        const author = el('commentAuthorInput').value.trim() || currentUser?.displayName || currentUser?.email || 'Visitor';
+        const payload = {
+          author,
+          authorUid: currentUser?.uid || null,
+          text,
+          replies: [],
+          date: todayIso(),
+          createdAt: Date.now()
+        };
+        if (isLocalRoom) {
+          comments = [{ id: `c_${Date.now()}`, ...payload }, ...comments];
+          saveLocal(activeRoomId, 'comments', comments);
+          renderComments();
+        } else {
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'comments'), payload);
+        }
+        el('commentTextInput').value = '';
+      });
+
+      el('commentsList').addEventListener('submit', async (e) => {
+        const form = e.target.closest('.reply-form');
+        if (!form || !canEdit()) return;
+        e.preventDefault();
+        const commentId = form.dataset.commentId;
+        const input = form.querySelector('input[name="reply"]');
+        const replyText = input?.value.trim();
+        if (!commentId || !replyText) return;
+
+        const target = comments.find((c) => c.id === commentId);
+        if (!target) return;
+        const nextReplies = [...(target.replies || []), {
+          author: isOwner() ? 'Owner' : (currentUser?.displayName || currentUser?.email || 'Editor'),
+          text: replyText,
+          createdAt: Date.now()
+        }];
+
+        if (isLocalRoom) {
+          target.replies = nextReplies;
+          saveLocal(activeRoomId, 'comments', comments);
+          renderComments();
+        } else {
+          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'comments', commentId), { replies: nextReplies });
+        }
+        input.value = '';
+      });
+
+      el('commentsList').addEventListener('click', async (e) => {
+        const id = e.target.dataset.delComment;
+        if (!id || !activeRoomId) return;
+        const target = comments.find((c) => c.id === id);
+        if (!target) return;
+        if (!isOwner() && (!currentUser || target.authorUid !== currentUser.uid)) return;
+        if (isLocalRoom) {
+          comments = comments.filter((c) => c.id !== id);
+          saveLocal(activeRoomId, 'comments', comments);
+          renderComments();
+        } else {
+          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'comments', id));
         }
       });
 
