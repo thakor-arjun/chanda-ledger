@@ -31,6 +31,7 @@
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
     th { font-size: 12px; text-transform: uppercase; color: #6b7280; }
     .banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; }
+    .banner-err { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
     .pill { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
     .members-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
     .member-chip { display: inline-flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
@@ -53,7 +54,6 @@
     </div>
   </header>
 
-  <!-- Google Login Gate + Public Comments -->
   <main id="loginGate">
     <section class="card" style="text-align:center; padding:36px;">
       <h1 style="margin:0 0 10px; font-size:28px;">Chanda Ledger — Tyohar &amp; Chanda Hisab</h1>
@@ -74,7 +74,6 @@
     </section>
   </main>
 
-  <!-- Main App -->
   <main id="appShell" style="display:none;">
     <div id="infoBanner" class="banner" style="display:none;"></div>
 
@@ -98,7 +97,7 @@
           <button id="addEditorBtn" class="btn-primary" type="button">Allow Edit Rights</button>
         </div>
         <div id="editorList" class="members-list"></div>
-        <div class="note">Jis email ko aap add karenge, wahi user usi Gmail se login karke is room mein edit kar sakega.</div>
+        <div id="editorMsg" class="note">Jis email ko aap add karenge, wahi user usi Gmail se login karke is room mein edit kar sakega.</div>
       </div>
     </section>
 
@@ -142,7 +141,7 @@
           <label>Date<input id="dateInput" type="date" required /></label>
           <label>Year<input id="yearInput" type="number" value="2026" required /></label>
           <label>Donor Name<input id="nameInput" type="text" required /></label>
-          <label>Phone Number (Owner Only)<input id="phoneInput" type="tel" maxlength="15" required /></label>
+          <label>Phone Number<input id="phoneInput" type="tel" maxlength="15" placeholder="Optional" /></label>
           <label>Amount (₹)<input id="amountInput" type="number" min="1" required /></label>
           <label>Mode<select id="modeInput"><option value="Online">Online</option><option value="Cash">Cash</option></select></label>
           <div class="row" style="grid-column:1 / -1;">
@@ -208,7 +207,6 @@
     </section>
   </main>
 
-  <!-- Create Room Modal -->
   <div id="roomModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 style="margin:0;">Naya Room Banayein</h3>
@@ -230,7 +228,6 @@
     </div>
   </div>
 
-  <!-- Yes/No Confirm Modal -->
   <div id="confirmModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 id="confirmTitle" style="margin:0;">Confirm</h3>
@@ -283,13 +280,12 @@
     };
     const isSuperAdmin = () => Boolean(currentUser && (currentUser.email || '').toLowerCase() === SUPER_ADMIN_EMAIL);
 
-    function showBanner(msg) {
+    function showBanner(msg, isErr = false) {
       el('infoBanner').style.display = '';
+      el('infoBanner').className = isErr ? 'banner banner-err' : 'banner';
       el('infoBanner').textContent = msg;
     }
-    function hideBanner() {
-      el('infoBanner').style.display = 'none';
-    }
+    function hideBanner() { el('infoBanner').style.display = 'none'; }
     function stopRoomListeners() {
       [unsubD, unsubE, unsubM, unsubRC].forEach((fn) => fn && fn());
       unsubD = unsubE = unsubM = unsubRC = null;
@@ -314,11 +310,7 @@
     }
     function closeConfirm(result) {
       el('confirmModal').style.display = 'none';
-      if (confirmResolver) {
-        const r = confirmResolver;
-        confirmResolver = null;
-        r(result);
-      }
+      if (confirmResolver) { const r = confirmResolver; confirmResolver = null; r(result); }
     }
 
     function renderCommentsList(targetId, list, mode) {
@@ -369,7 +361,6 @@
         el('rolePill').style.display = '';
         el('rolePill').textContent = owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
         if (!editable) showBanner('View-Only Mode: Aap total chanda, kharcha, balance, entries aur contacts dekh sakte hain.');
-        else hideBanner();
       }
 
       const editors = activeRoom?.editorEmails || [];
@@ -434,33 +425,41 @@
           </td>` : ''}
         </tr>`).join('') : `<tr><td colspan="${editable ? 6 : 5}">Koi kharcha entry nahi.</td></tr>`;
 
-      renderCommentsList('appCommentsList', roomComments, 'room');
+      renderCommentsList('appCommentsList', roomComments.length ? roomComments : globalComments, 'room');
       renderCommentsList('gateCommentsList', globalComments, 'global');
     }
 
     async function subscribeRoom(roomId) {
       stopRoomListeners();
       activeRoomId = roomId;
+      activeRoom = null;
       donations = []; expenses = []; members = []; roomComments = [];
       editingChandaId = null; editingExpenseId = null;
       if (!roomId) { render(); return; }
 
-      const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
-      activeRoom = snap.exists() ? snap.data() : null;
+      try {
+        const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
+        activeRoom = snap.exists() ? snap.data() : null;
+      } catch (err) {
+        showBanner('Room load error: ' + err.message, true);
+      }
       if (!activeRoom) { render(); return; }
 
       unsubD = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'donations'), (s) => {
         donations = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
-      });
+      }, (err) => showBanner('Donations error: ' + err.message, true));
+
       unsubE = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'expenses'), (s) => {
         expenses = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
-      });
+      }, (err) => showBanner('Expenses error: ' + err.message, true));
+
       unsubM = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'members'), (s) => {
         members = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
         render();
       });
+
       unsubRC = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'comments'), (s) => {
         roomComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
@@ -469,14 +468,36 @@
     }
 
     async function loadRoomsForUser(user) {
-      const q = fs.query(fs.collection(db, 'rooms'), fs.where('ownerUid', '==', user.uid));
-      const snap = await fs.getDocs(q);
-      myRooms = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+      const map = new Map();
+      const emailLower = (user.email || '').toLowerCase();
+      try {
+        const qOwner = fs.query(fs.collection(db, 'rooms'), fs.where('ownerUid', '==', user.uid));
+        const sOwner = await fs.getDocs(qOwner);
+        sOwner.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
+      } catch (err) {
+        showBanner('Rooms load error: ' + err.message, true);
+      }
+      try {
+        const qEditor = fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', user.uid));
+        const sEditor = await fs.getDocs(qEditor);
+        sEditor.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
+      } catch {}
+      if (emailLower) {
+        try {
+          const qEmail = fs.query(fs.collection(db, 'rooms'), fs.where('editorEmails', 'array-contains', emailLower));
+          const sEmail = await fs.getDocs(qEmail);
+          sEmail.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
+        } catch {}
+      }
 
+      myRooms = [...map.values()].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
       const opts = [...myRooms];
+
       if (sharedRoomId && !opts.some((r) => r.id === sharedRoomId)) {
-        const sSnap = await fs.getDoc(fs.doc(db, 'rooms', sharedRoomId));
-        if (sSnap.exists()) opts.unshift({ id: sharedRoomId, ...sSnap.data() });
+        try {
+          const sSnap = await fs.getDoc(fs.doc(db, 'rooms', sharedRoomId));
+          if (sSnap.exists()) opts.unshift({ id: sharedRoomId, ...sSnap.data() });
+        } catch {}
       }
 
       el('roomSelect').innerHTML = opts.length
@@ -544,7 +565,7 @@
 
     function bind() {
       const doLogin = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider());
-      el('loginBtn').addEventListener('click', () => doLogin().catch((e) => showBanner(e.message)));
+      el('loginBtn').addEventListener('click', () => doLogin().catch((e) => showBanner(e.message, true)));
       el('gateLoginBtn').addEventListener('click', () => doLogin().catch((e) => alert(e.message)));
       el('logoutBtn').addEventListener('click', () => authMod.signOut(auth));
       el('roomSelect').addEventListener('change', (e) => subscribeRoom(e.target.value));
@@ -564,19 +585,24 @@
         const preset = el('presetRoomSelect').value;
         const name = (preset === '__MANUAL__' ? el('manualRoomInput').value : preset).trim();
         if (!name) return;
-        const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
-          name,
-          ownerUid: currentUser.uid,
-          ownerEmail: (currentUser.email || '').toLowerCase(),
-          editors: [currentUser.uid],
-          editorEmails: [(currentUser.email || '').toLowerCase()],
-          isPublicView: true,
-          createdAt: Date.now()
-        });
-        el('roomModal').style.display = 'none';
-        await loadRoomsForUser(currentUser.uid);
-        el('roomSelect').value = ref.id;
-        await subscribeRoom(ref.id);
+        try {
+          const ref = await fs.addDoc(fs.collection(db, 'rooms'), {
+            name,
+            ownerUid: currentUser.uid,
+            ownerEmail: (currentUser.email || '').toLowerCase(),
+            editors: [currentUser.uid],
+            editorEmails: [(currentUser.email || '').toLowerCase()],
+            isPublicView: true,
+            createdAt: Date.now()
+          });
+          el('roomModal').style.display = 'none';
+          hideBanner();
+          await loadRoomsForUser(currentUser.uid);
+          el('roomSelect').value = ref.id;
+          await subscribeRoom(ref.id);
+        } catch (err) {
+          showBanner('Room create error: ' + err.message, true);
+        }
       });
 
       el('renameRoomBtn').addEventListener('click', async () => {
@@ -589,12 +615,15 @@
           isDanger: false
         });
         if (!res.confirmed || !res.value?.trim()) return;
-        const newName = res.value.trim();
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: newName });
-        activeRoom.name = newName;
-        await loadRoomsForUser(currentUser.uid);
-        el('roomSelect').value = activeRoomId;
-        await subscribeRoom(activeRoomId);
+        try {
+          const newName = res.value.trim();
+          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: newName });
+          await loadRoomsForUser(currentUser.uid);
+          el('roomSelect').value = activeRoomId;
+          await subscribeRoom(activeRoomId);
+        } catch (err) {
+          showBanner('Rename error: ' + err.message, true);
+        }
       });
 
       el('deleteRoomBtn').addEventListener('click', async () => {
@@ -606,13 +635,17 @@
           isDanger: true
         });
         if (!res.confirmed) return;
-        for (const col of ['donations', 'expenses', 'members', 'comments']) {
-          const snap = await fs.getDocs(fs.collection(db, 'rooms', activeRoomId, col));
-          await Promise.all(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+        try {
+          for (const col of ['donations', 'expenses', 'members', 'comments']) {
+            const snap = await fs.getDocs(fs.collection(db, 'rooms', activeRoomId, col));
+            await Promise.all(snap.docs.map((d) => fs.deleteDoc(d.ref)));
+          }
+          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
+          activeRoomId = '';
+          await loadRoomsForUser(currentUser.uid);
+        } catch (err) {
+          showBanner('Delete error: ' + err.message, true);
         }
-        await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
-        activeRoomId = '';
-        await loadRoomsForUser(currentUser.uid);
       });
 
       el('confirmNoBtn').addEventListener('click', () => closeConfirm({ confirmed: false }));
@@ -628,40 +661,59 @@
         if (!isOwner() || !activeRoomId) return;
         const em = el('editorEmailInput').value.trim().toLowerCase();
         if (!em) return;
-        const next = [...new Set([...(activeRoom.editorEmails || []), em])];
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: next });
-        activeRoom.editorEmails = next;
-        el('editorEmailInput').value = '';
-        render();
+        try {
+          const next = [...new Set([...(activeRoom.editorEmails || []), em])];
+          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: next });
+          activeRoom.editorEmails = next;
+          el('editorEmailInput').value = '';
+          el('editorMsg').textContent = `${em} ko edit rights mil gaye.`;
+          render();
+        } catch (err) {
+          showBanner('Editor add error: ' + err.message, true);
+        }
       });
+
       el('editorList').addEventListener('click', async (e) => {
         const em = e.target.dataset.delEditor;
         if (!em || !isOwner()) return;
-        const next = (activeRoom.editorEmails || []).filter((x) => x !== em);
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: next });
-        activeRoom.editorEmails = next;
-        render();
+        try {
+          const next = (activeRoom.editorEmails || []).filter((x) => x !== em);
+          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { editorEmails: next });
+          activeRoom.editorEmails = next;
+          render();
+        } catch (err) {
+          showBanner('Editor remove error: ' + err.message, true);
+        }
       });
 
       el('contactForm').addEventListener('submit', async (e) => {
         e.preventDefault();
         if (!isOwner() || !activeRoomId) return;
-        await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'members'), {
-          name: el('memberNameInput').value.trim(),
-          phone: el('memberPhoneInput').value.trim(),
-          createdAt: Date.now()
-        });
-        e.target.reset();
+        try {
+          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'members'), {
+            name: el('memberNameInput').value.trim(),
+            phone: el('memberPhoneInput').value.trim(),
+            createdAt: Date.now()
+          });
+          e.target.reset();
+        } catch (err) {
+          showBanner('Contact error: ' + err.message, true);
+        }
       });
+
       el('membersList').addEventListener('click', async (e) => {
         const id = e.target.dataset.delMember;
         if (!id || !isOwner()) return;
-        await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', id));
+        try {
+          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', id));
+        } catch (err) {
+          showBanner('Contact delete error: ' + err.message, true);
+        }
       });
 
       el('chandaForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!canEdit() || !activeRoomId) return;
+        if (!canEdit() || !activeRoomId) { showBanner('Pehle room select karein.', true); return; }
         const payload = {
           date: el('dateInput').value || todayIso(),
           year: Number(el('yearInput').value || new Date().getFullYear()),
@@ -670,21 +722,29 @@
           amount: Number(el('amountInput').value),
           mode: el('modeInput').value
         };
-        if (editingChandaId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'donations', editingChandaId), payload);
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), { ...payload, createdAt: Date.now() });
+        try {
+          if (editingChandaId) {
+            await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'donations', editingChandaId), payload);
+          } else {
+            await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), { ...payload, createdAt: Date.now() });
+          }
+          editingChandaId = null;
+          el('chandaFormTitle').textContent = 'Add Chanda Entry';
+          el('saveChandaBtn').textContent = 'Save Chanda';
+          el('cancelChandaEditBtn').style.display = 'none';
+          e.target.reset(); el('dateInput').value = todayIso(); el('yearInput').value = '2026';
+        } catch (err) {
+          showBanner('Chanda save error: ' + err.message, true);
         }
-        editingChandaId = null; el('chandaFormTitle').textContent = 'Add Chanda Entry'; el('saveChandaBtn').textContent = 'Save Chanda'; el('cancelChandaEditBtn').style.display = 'none';
-        e.target.reset(); el('dateInput').value = todayIso(); el('yearInput').value = '2026';
       });
+
       el('cancelChandaEditBtn').addEventListener('click', () => {
         editingChandaId = null; el('chandaFormTitle').textContent = 'Add Chanda Entry'; el('saveChandaBtn').textContent = 'Save Chanda'; el('cancelChandaEditBtn').style.display = 'none'; el('chandaForm').reset();
       });
 
       el('expenseForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        if (!canEdit() || !activeRoomId) return;
+        if (!canEdit() || !activeRoomId) { showBanner('Pehle room select karein.', true); return; }
         const payload = {
           date: el('expDateInput').value || todayIso(),
           year: Number(el('expYearInput').value || new Date().getFullYear()),
@@ -692,14 +752,22 @@
           amount: Number(el('expAmountInput').value),
           mode: el('expModeInput').value
         };
-        if (editingExpenseId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'expenses', editingExpenseId), payload);
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), { ...payload, createdAt: Date.now() });
+        try {
+          if (editingExpenseId) {
+            await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'expenses', editingExpenseId), payload);
+          } else {
+            await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), { ...payload, createdAt: Date.now() });
+          }
+          editingExpenseId = null;
+          el('expenseFormTitle').textContent = 'Add Kharcha Entry';
+          el('saveExpenseBtn').textContent = 'Save Kharcha';
+          el('cancelExpenseEditBtn').style.display = 'none';
+          e.target.reset(); el('expDateInput').value = todayIso(); el('expYearInput').value = '2026';
+        } catch (err) {
+          showBanner('Kharcha save error: ' + err.message, true);
         }
-        editingExpenseId = null; el('expenseFormTitle').textContent = 'Add Kharcha Entry'; el('saveExpenseBtn').textContent = 'Save Kharcha'; el('cancelExpenseEditBtn').style.display = 'none';
-        e.target.reset(); el('expDateInput').value = todayIso(); el('expYearInput').value = '2026';
       });
+
       el('cancelExpenseEditBtn').addEventListener('click', () => {
         editingExpenseId = null; el('expenseFormTitle').textContent = 'Add Kharcha Entry'; el('saveExpenseBtn').textContent = 'Save Kharcha'; el('cancelExpenseEditBtn').style.display = 'none'; el('expenseForm').reset();
       });
@@ -710,7 +778,11 @@
         const kind = btn.dataset.edit || btn.dataset.del;
         const id = btn.dataset.id;
         if (btn.dataset.del) {
-          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, kind, id));
+          try {
+            await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, kind, id));
+          } catch (err) {
+            showBanner('Delete error: ' + err.message, true);
+          }
           return;
         }
         if (kind === 'donations') {
@@ -731,13 +803,21 @@
 
       el('gateCommentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await postComment(el('gateCommentText').value, el('gateCommentName').value, 'global');
-        el('gateCommentText').value = '';
+        try {
+          await postComment(el('gateCommentText').value, el('gateCommentName').value, 'global');
+          el('gateCommentText').value = '';
+        } catch (err) {
+          alert('Comment error: ' + err.message);
+        }
       });
       el('appCommentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await postComment(el('appCommentText').value, el('appCommentName').value, 'global');
-        el('appCommentText').value = '';
+        try {
+          await postComment(el('appCommentText').value, el('appCommentName').value, 'global');
+          el('appCommentText').value = '';
+        } catch (err) {
+          showBanner('Comment error: ' + err.message, true);
+        }
       });
 
       const bindCommentBox = (boxId) => {
@@ -747,17 +827,25 @@
           const cid = form.dataset.cid, mode = form.dataset.mode;
           const text = form.querySelector('input[name="reply"]').value.trim();
           if (!text) return;
-          const ref = mode === 'global' ? fs.doc(db, 'publicComments', cid) : fs.doc(db, 'rooms', activeRoomId, 'comments', cid);
-          const snap = await fs.getDoc(ref);
-          const replies = [...(snap.data()?.replies || []), { author: 'Admin', text, createdAt: Date.now() }];
-          await fs.updateDoc(ref, { replies });
-          form.reset();
+          try {
+            const ref = mode === 'global' ? fs.doc(db, 'publicComments', cid) : fs.doc(db, 'rooms', activeRoomId, 'comments', cid);
+            const snap = await fs.getDoc(ref);
+            const replies = [...(snap.data()?.replies || []), { author: 'Admin', text, createdAt: Date.now() }];
+            await fs.updateDoc(ref, { replies });
+            form.reset();
+          } catch (err) {
+            showBanner('Reply error: ' + err.message, true);
+          }
         });
         el(boxId).addEventListener('click', async (e) => {
           const btn = e.target.closest('[data-del-c]'); if (!btn) return;
           const cid = btn.dataset.delC, mode = btn.dataset.mode;
-          const ref = mode === 'global' ? fs.doc(db, 'publicComments', cid) : fs.doc(db, 'rooms', activeRoomId, 'comments', cid);
-          await fs.deleteDoc(ref);
+          try {
+            const ref = mode === 'global' ? fs.doc(db, 'publicComments', cid) : fs.doc(db, 'rooms', activeRoomId, 'comments', cid);
+            await fs.deleteDoc(ref);
+          } catch (err) {
+            showBanner('Comment delete error: ' + err.message, true);
+          }
         });
       };
       bindCommentBox('gateCommentsList');
