@@ -66,7 +66,7 @@
       <span id="rolePill" class="pill" style="display:none;"></span>
     </div>
     <div class="row">
-      <span id="userStatus">Login required</span>
+      <span id="userStatus">View-Only / Login optional</span>
       <button id="loginBtn" class="btn-primary" type="button">Google Login</button>
       <button id="logoutBtn" class="btn-secondary" type="button" style="display:none;">Logout</button>
     </div>
@@ -75,7 +75,7 @@
   <main id="loginGate" class="card login-hero" style="text-align:center; padding:40px;">
     <h1 style="margin-top:0; font-size:28px;">Chanda Ledger — Mandir &amp; Community Hisab</h1>
     <p style="color:#4b5563; max-width:680px; margin:0 auto 18px;">
-      Login ke baad aapka apna Room/Ledger hamesha aapke Google ID ke saath save rahega. Festival chanda, kharcha, balance aur view-only share links ek hi jagah manage karein.
+      Shared view-only link se aap turant hisab dekh sakte hain. Apna Room/Ledger banane ya edit karne ke liye Google Login karein.
     </p>
     <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
 
@@ -319,6 +319,7 @@
     let activeRoomId = sharedRoomId || '';
     let activeRoom = null;
     let isLocalRoom = false;
+    let firestoreBannerMsg = '';
     let myRooms = [];
     let donations = [];
     let expenses = [];
@@ -337,6 +338,11 @@
     const todayIso = () => new Date().toISOString().slice(0, 10);
     const entryDate = (x) => x.date || (x.createdAt ? new Date(x.createdAt).toISOString().slice(0, 10) : '');
 
+    function roomLabel(r) {
+      const base = (r?.name || '').trim() || 'Default Room';
+      return String(r?.id || '').startsWith('local-') ? `${base} (Local)` : base;
+    }
+
     function localKey(roomId, col) { return `chanda_room_${roomId}_${col}`; }
     function loadLocal(roomId, col) {
       try { return JSON.parse(localStorage.getItem(localKey(roomId, col)) || '[]'); }
@@ -351,12 +357,11 @@
     }
 
     function canEdit() {
-      if (!currentUser) return false;
-      if (!activeRoom) return true;
+      if (!currentUser || !activeRoom) return false;
       const email = (currentUser.email || '').toLowerCase();
       return activeRoom.ownerUid === currentUser.uid
         || (activeRoom.editors || []).includes(currentUser.uid)
-        || (activeRoom.editorEmails || []).includes(email);
+        || (activeRoom.editorEmails || []).map((e) => String(e).toLowerCase()).includes(email);
     }
 
     function stopListeners() {
@@ -364,12 +369,14 @@
       unsubD = unsubE = unsubM = unsubC = null;
     }
 
-    function showBanner(msg) {
+    function showBanner(msg, isFirestoreErr = false) {
+      if (isFirestoreErr) firestoreBannerMsg = msg;
       el('infoBanner').style.display = '';
       el('infoBanner').textContent = msg;
     }
 
-    function hideBanner() {
+    function clearFirestoreBanner() {
+      firestoreBannerMsg = '';
       el('infoBanner').style.display = 'none';
     }
 
@@ -497,10 +504,10 @@
 
       el('formsSection').style.display = editable ? '' : 'none';
       el('editorBox').style.display = (owner && !isLocalRoom) ? '' : 'none';
-      el('newRoomBtn').style.display = (owner || editable) ? '' : 'none';
-      el('renameRoomBtn').style.display = owner ? '' : 'none';
-      el('deleteRoomBtn').style.display = (owner && activeRoomId) ? '' : 'none';
-      el('copyShareBtn').style.display = (owner || editable) ? '' : 'none';
+      el('newRoomBtn').style.display = currentUser ? '' : 'none';
+      el('renameRoomBtn').style.display = (owner && !isLocalRoom) ? '' : 'none';
+      el('deleteRoomBtn').style.display = (owner && !isLocalRoom && activeRoomId) ? '' : 'none';
+      el('copyShareBtn').style.display = (!isLocalRoom && activeRoomId) ? '' : 'none';
       el('syncLocalBtn').style.display = (!isLocalRoom && editable && hasLocalBackup()) ? '' : 'none';
       el('profileForm').style.display = owner ? '' : 'none';
 
@@ -511,7 +518,13 @@
       if (activeRoom) {
         el('rolePill').style.display = '';
         el('rolePill').textContent = isLocalRoom ? 'Local' : owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
-        if (!editable) showBanner('View-Only Mode: Aap sirf total balance, kisne chanda diya, kaha kharcha hua, admin contacts aur comments dekh sakte hain.');
+        if (isLocalRoom) {
+          showBanner(firestoreBannerMsg || 'Local Room Mode: Yeh data sirf is browser mein hai. Share link ke liye Firestore Rules publish karke + New Room banayein.');
+        } else if (!editable) {
+          showBanner('View-Only Mode: Aap total chanda, kharcha, balance, entries aur comments dekh sakte hain.');
+        } else if (!firestoreBannerMsg) {
+          el('infoBanner').style.display = 'none';
+        }
       }
 
       renderEditors();
@@ -574,7 +587,7 @@
     function syncRoomOptionName(roomId, name) {
       if (!roomId || !name) return;
       const opt = [...el('roomSelect').options].find(o => o.value === roomId);
-      if (opt) opt.textContent = name;
+      if (opt) opt.textContent = roomLabel({ id: roomId, name });
     }
 
     async function subscribeRoom(roomId) {
@@ -586,7 +599,7 @@
       comments = [];
       resetChandaEdit();
       resetExpenseEdit();
-      isLocalRoom = roomId.startsWith('local-');
+      isLocalRoom = String(roomId || '').startsWith('local-');
       if (!roomId) { render(); return; }
 
       if (isLocalRoom) {
@@ -608,7 +621,7 @@
       } catch (err) {
         console.error(err);
         activeRoom = null;
-        showBanner('Firestore room read error: ' + err.message);
+        showBanner('Firestore room read error: ' + err.message, true);
       }
       if (!activeRoom) { render(); return; }
 
@@ -622,12 +635,12 @@
       unsubD = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'donations'), (s) => {
         roomD = s.docs.map(d => ({ id: d.id, ...d.data() }));
         merge();
-      }, (err) => showBanner('Donations sync error: ' + err.message));
+      }, (err) => showBanner('Donations sync error: ' + err.message, true));
 
       unsubE = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'expenses'), (s) => {
         roomE = s.docs.map(d => ({ id: d.id, ...d.data() }));
         merge();
-      }, (err) => showBanner('Expenses sync error: ' + err.message));
+      }, (err) => showBanner('Expenses sync error: ' + err.message, true));
 
       unsubM = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'members'), (s) => {
         members = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
@@ -662,16 +675,19 @@
           });
           myRooms = [{ id: ref.id, name: 'Default Room', ownerUid: uid, editors: [uid], isPublicView: true }];
         }
-        hideBanner();
+        clearFirestoreBanner();
       } catch (err) {
         firestoreFailed = true;
         console.error(err);
-        showBanner('Firestore rooms permission issue: ' + err.message + ' — Rules publish karke + New Room banayein.');
+        showBanner('Firestore rooms permission issue: ' + err.message + ' — Rules publish karke + New Room banayein.', true);
       }
 
       if (firestoreFailed && !myRooms.length) {
         const localId = `local-${uid.slice(0,8)}`;
-        const savedLocalRooms = loadLocal(uid, 'rooms');
+        const savedLocalRooms = loadLocal(uid, 'rooms').map((r) => ({
+          ...r,
+          name: (r.name && !String(r.name).includes('@')) ? r.name : 'Default Room'
+        }));
         myRooms = savedLocalRooms.length ? savedLocalRooms : [{
           id: localId,
           name: 'Default Room',
@@ -686,7 +702,7 @@
 
       const options = [...myRooms];
       if (sharedRoomId && !options.some(r => r.id === sharedRoomId)) {
-        let sharedName = `Shared Room (${sharedRoomId.slice(0,6)})`;
+        let sharedName = 'Shared Room';
         try {
           const sSnap = await fs.getDoc(fs.doc(db, 'rooms', sharedRoomId));
           if (sSnap.exists() && sSnap.data()?.name) sharedName = sSnap.data().name;
@@ -694,10 +710,17 @@
         options.unshift({ id: sharedRoomId, name: sharedName });
       }
 
-      el('roomSelect').innerHTML = options.map(r => `<option value="${r.id}">${esc(r.name || r.id)}</option>`).join('');
+      el('roomSelect').innerHTML = options.map(r => `<option value="${esc(r.id)}">${esc(roomLabel(r))}</option>`).join('');
       const target = sharedRoomId || options[0]?.id || '';
       el('roomSelect').value = target;
       await subscribeRoom(target);
+    }
+
+    async function loadPublicSharedRoom(roomId) {
+      myRooms = [{ id: roomId, name: 'Shared Room' }];
+      el('roomSelect').innerHTML = `<option value="${esc(roomId)}">Shared Room</option>`;
+      el('roomSelect').value = roomId;
+      await subscribeRoom(roomId);
     }
 
     async function deleteSubcollectionDocs(roomId, subCol) {
@@ -769,12 +792,19 @@
         stopListeners();
 
         if (!user) {
-          el('loginGate').style.display = '';
-          el('appShell').style.display = 'none';
-          el('userStatus').textContent = 'Login required';
+          el('userStatus').textContent = 'View-Only / Login optional';
           el('loginBtn').style.display = '';
           el('logoutBtn').style.display = 'none';
           el('rolePill').style.display = 'none';
+
+          if (sharedRoomId) {
+            el('loginGate').style.display = 'none';
+            el('appShell').style.display = '';
+            await loadPublicSharedRoom(sharedRoomId);
+          } else {
+            el('loginGate').style.display = '';
+            el('appShell').style.display = 'none';
+          }
           return;
         }
 
@@ -813,11 +843,12 @@
         };
         try {
           const ref = await fs.addDoc(fs.collection(db, 'rooms'), roomData);
+          clearFirestoreBanner();
           await loadUserRooms(currentUser.uid);
           el('roomSelect').value = ref.id;
           await subscribeRoom(ref.id);
         } catch (err) {
-          showBanner('Room create error: ' + err.message);
+          showBanner('Room create error: ' + err.message, true);
         }
       });
 
@@ -842,6 +873,7 @@
       });
 
       el('copyShareBtn').addEventListener('click', async () => {
+        if (isLocalRoom || !activeRoomId) return;
         const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
         await navigator.clipboard?.writeText(url);
         showBanner('View-only link copy ho gaya: ' + url);
@@ -1098,7 +1130,7 @@
     el('dateInput').value = todayIso();
     el('expDateInput').value = todayIso();
     bindEvents();
-    initFirebase().catch((err) => showBanner('Init failed: ' + err.message));
+    initFirebase().catch((err) => showBanner('Init failed: ' + err.message, true));
   </script>
 </body>
 </html>
