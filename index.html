@@ -78,6 +78,7 @@
         <input id="gateCommentText" type="text" placeholder="Website ki problem ya comment likhein..." required style="flex:1; min-width:220px;" />
         <button class="btn-primary" type="submit">Post Comment</button>
       </form>
+      <div id="gateCommentErr" class="note" style="color:#991b1b; display:none; margin-bottom:10px;"></div>
       <div id="gateCommentsList" style="display:grid; gap:10px;"></div>
     </section>
   </main>
@@ -861,13 +862,25 @@
 
       el('gateCommentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await postComment(el('gateCommentText').value, el('gateCommentName').value, 'global');
-        e.target.reset();
+        el('gateCommentErr').style.display = 'none';
+        try {
+          await postComment(el('gateCommentText').value, el('gateCommentName').value, 'global');
+          e.target.reset();
+        } catch (err) {
+          console.error('Gate comment error:', err);
+          el('gateCommentErr').textContent = 'Comment post nahi ho paaya: ' + err.message;
+          el('gateCommentErr').style.display = '';
+        }
       });
       el('appCommentForm').addEventListener('submit', async (e) => {
         e.preventDefault();
-        await postComment(el('appCommentText').value, el('appCommentName').value, 'room');
-        e.target.reset();
+        try {
+          await postComment(el('appCommentText').value, el('appCommentName').value, 'room');
+          e.target.reset();
+        } catch (err) {
+          console.error('App comment error:', err);
+          showBanner('Comment post nahi ho paaya: ' + err.message, true);
+        }
       });
 
       const handleCommentActions = async (e) => {
@@ -936,10 +949,18 @@
       bindEvents();
       initLiveViewCounter();
 
-      unsubGC = fs.onSnapshot(fs.collection(db, 'publicComments'), (s) => {
-        globalComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-        render();
-      });
+      unsubGC = fs.onSnapshot(
+        fs.collection(db, 'publicComments'),
+        (s) => {
+          globalComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+          render();
+        },
+        (err) => {
+          console.error('Public comments listener failed:', err);
+          const box = el('gateCommentsList');
+          if (box) box.innerHTML = `<span class="note">Comments load error: ${esc(err.message)}</span>`;
+        }
+      );
 
       authMod.onAuthStateChanged(auth, async (user) => {
         currentUser = user;
