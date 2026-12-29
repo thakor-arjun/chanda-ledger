@@ -143,7 +143,7 @@
         <form id="chandaForm" class="form-grid">
           <label>Date<input id="dateInput" type="date" required /></label>
           <label>Year<input id="yearInput" type="number" value="2026" required /></label>
-          <label>Donor Name<input id="nameInput" type="text" required /></label>
+          <label>Name<input id="nameInput" type="text" required /></label>
           <label>Phone Number<input id="phoneInput" type="tel" maxlength="15" placeholder="Optional" /></label>
           <label>Amount (₹)<input id="amountInput" type="number" min="1" required /></label>
           <label>Mode<select id="modeInput"><option value="Online">Online</option><option value="Cash">Cash</option></select></label>
@@ -182,7 +182,7 @@
       <div style="overflow-x:auto; margin-bottom:22px;">
         <table>
           <thead>
-            <tr><th>Date</th><th>Year</th><th>Donor</th><th>Phone</th><th>Mode</th><th>Amount</th><th class="action-col">Action</th></tr>
+            <tr><th>Date</th><th>Year</th><th>Name</th><th>Phone</th><th>Mode</th><th>Amount</th><th class="action-col">Action</th></tr>
           </thead>
           <tbody id="chandaBody"></tbody>
         </table>
@@ -228,7 +228,6 @@
     </div>
   </div>
 
-  <!-- Create Room / First-Login Chanda Type Modal -->
   <div id="roomModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 id="roomModalTitle" style="margin:0;">Aap kis type ka chanda le rahe ho?</h3>
@@ -250,7 +249,6 @@
     </div>
   </div>
 
-  <!-- Yes/No Confirm Modal -->
   <div id="confirmModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 id="confirmTitle" style="margin:0;">Confirm</h3>
@@ -263,7 +261,6 @@
     </div>
   </div>
 
-  <!-- Legal Modal -->
   <div id="legalModal" class="modal-backdrop">
     <div class="modal-box">
       <h3 id="legalTitle" style="margin:0;">Privacy Policy</h3>
@@ -332,8 +329,8 @@
         el('legalBody').innerHTML = `
           <p><strong>1. Data Collection:</strong> Google login se aapka email/UID aur aapke banaye rooms, chanda/kharcha entries, contacts aur public comments Firestore mein store hote hain.</p>
           <p><strong>2. Phone Privacy:</strong> Donor ka phone number sirf Room Owner ko dikhta hai; view-only/editors ke liye masked rehta hai.</p>
-          <p><strong>3. Ads &amp; Cookies:</strong> Future ads (jaise Google AdSense) ke liye cookies ya local storage ka upyog ho sakta hai. Ad personalization aap Google Ad Settings se manage kar sakte hain.</p>
-          <p><strong>4. Contact:</strong> Data removal ya queries ke liye athakor00909@gmail.com par sampark karein.</p>
+          <p><strong>3. Ads &amp; Cookies:</strong> Future ads (jaise Google AdSense) ke liye cookies ya local storage ka upyog ho sakta hai.</p>
+          <p><strong>4. Contact:</strong> Queries ke liye athakor00909@gmail.com par sampark karein.</p>
         `;
       } else {
         el('legalTitle').textContent = 'Terms & Conditions';
@@ -486,36 +483,36 @@
 
     async function subscribeRoom(roomId) {
       stopRoomListeners();
-      activeRoomId = roomId;
+      activeRoomId = roomId || '';
       activeRoom = null;
       donations = []; expenses = []; members = []; roomComments = [];
       editingChandaId = null; editingExpenseId = null;
-      if (!roomId) { render(); return; }
+      if (!activeRoomId) { render(); return; }
 
       try {
-        const snap = await fs.getDoc(fs.doc(db, 'rooms', roomId));
+        const snap = await fs.getDoc(fs.doc(db, 'rooms', activeRoomId));
         activeRoom = snap.exists() ? snap.data() : null;
       } catch (err) {
         showBanner('Room load error: ' + err.message, true);
       }
       if (!activeRoom) { render(); return; }
 
-      unsubD = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'donations'), (s) => {
+      unsubD = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'donations'), (s) => {
         donations = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
       }, (err) => showBanner('Donations error: ' + err.message, true));
 
-      unsubE = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'expenses'), (s) => {
+      unsubE = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'expenses'), (s) => {
         expenses = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
       }, (err) => showBanner('Expenses error: ' + err.message, true));
 
-      unsubM = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'members'), (s) => {
+      unsubM = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'members'), (s) => {
         members = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
         render();
       });
 
-      unsubRC = fs.onSnapshot(fs.collection(db, 'rooms', roomId, 'comments'), (s) => {
+      unsubRC = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'comments'), (s) => {
         roomComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
         render();
       });
@@ -532,25 +529,30 @@
       el('roomModal').style.display = 'flex';
     }
 
-    async function loadRoomsForUser(user) {
+    async function loadRoomsForUser(userOrUid) {
+      const uid = typeof userOrUid === 'string' ? userOrUid : userOrUid?.uid;
+      const emailLower = (typeof userOrUid === 'object' ? userOrUid?.email : currentUser?.email || '').toLowerCase();
+      if (!uid) {
+        myRooms = [];
+        el('roomSelect').innerHTML = '<option value="">Pehle + New Room banayein</option>';
+        await subscribeRoom('');
+        return;
+      }
+
       const map = new Map();
-      const emailLower = (user.email || '').toLowerCase();
       try {
-        const qOwner = fs.query(fs.collection(db, 'rooms'), fs.where('ownerUid', '==', user.uid));
-        const sOwner = await fs.getDocs(qOwner);
+        const sOwner = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('ownerUid', '==', uid)));
         sOwner.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
       } catch (err) {
         showBanner('Rooms load error: ' + err.message, true);
       }
       try {
-        const qEditor = fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', user.uid));
-        const sEditor = await fs.getDocs(qEditor);
+        const sEditor = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', uid)));
         sEditor.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
       } catch {}
       if (emailLower) {
         try {
-          const qEmail = fs.query(fs.collection(db, 'rooms'), fs.where('editorEmails', 'array-contains', emailLower));
-          const sEmail = await fs.getDocs(qEmail);
+          const sEmail = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('editorEmails', 'array-contains', emailLower)));
           sEmail.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
         } catch {}
       }
@@ -569,7 +571,9 @@
         ? opts.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')
         : '<option value="">Pehle + New Room banayein</option>';
 
-      const target = (sharedRoomId && opts.some((r) => r.id === sharedRoomId)) ? sharedRoomId : (opts[0]?.id || '');
+      const target = (activeRoomId && opts.some((r) => r.id === activeRoomId))
+        ? activeRoomId
+        : ((sharedRoomId && opts.some((r) => r.id === sharedRoomId)) ? sharedRoomId : (opts[0]?.id || ''));
       el('roomSelect').value = target;
       await subscribeRoom(target);
 
@@ -669,9 +673,10 @@
             isPublicView: true,
             createdAt: Date.now()
           });
+          activeRoomId = ref.id;
           el('roomModal').style.display = 'none';
           hideBanner();
-          await loadRoomsForUser(currentUser.uid);
+          await loadRoomsForUser(currentUser);
           el('roomSelect').value = ref.id;
           await subscribeRoom(ref.id);
         } catch (err) {
@@ -692,7 +697,7 @@
         try {
           const newName = res.value.trim();
           await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: newName });
-          await loadRoomsForUser(currentUser.uid);
+          await loadRoomsForUser(currentUser);
           el('roomSelect').value = activeRoomId;
           await subscribeRoom(activeRoomId);
         } catch (err) {
@@ -716,7 +721,7 @@
           }
           await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
           activeRoomId = '';
-          await loadRoomsForUser(currentUser.uid);
+          await loadRoomsForUser(currentUser);
         } catch (err) {
           showBanner('Delete error: ' + err.message, true);
         }
