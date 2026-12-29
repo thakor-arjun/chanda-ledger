@@ -51,6 +51,7 @@
       <div class="brand">Chanda Ledger</div>
       <span id="rolePill" class="pill" style="display:none;"></span>
       <span class="view-pill" title="Total live website views">👁 <span class="live-view-count">—</span> views</span>
+      <span class="view-pill" title="Total logged-in accounts count">👤 <span class="live-users-count">—</span> users</span>
     </div>
     <div class="row">
       <span id="userStatus">Google Login Required</span>
@@ -65,8 +66,9 @@
       <p style="color:#4b5563; max-width:640px; margin:0 auto 14px;">
         Apni Google ID se login karein. Har user ka data alag rahega — pehle tyohar ka type chunein, room banayein, entries save karein aur view-only link share karein.
       </p>
-      <div style="margin-bottom:18px;">
-        <span class="view-pill">👁 Total Website Views: <span class="live-view-count">—</span></span>
+      <div class="row" style="justify-content:center; margin-bottom:18px;">
+        <span class="view-pill">👁 Total Views: <span class="live-view-count">—</span></span>
+        <span class="view-pill">👤 Total Users: <span class="live-users-count">—</span></span>
       </div>
       <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
     </section>
@@ -299,6 +301,7 @@
     let editingChandaId = null, editingExpenseId = null;
     let unsubD = null, unsubE = null, unsubM = null, unsubRC = null, unsubGC = null, unsubViews = null;
     let confirmResolver = null;
+    let userCountedInSession = false;
 
     const el = (id) => document.getElementById(id);
     const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
@@ -317,11 +320,11 @@
     };
     const isSuperAdmin = () => Boolean(currentUser && (currentUser.email || '').toLowerCase() === SUPER_ADMIN_EMAIL);
 
-    function setViewCountDisplay(val) {
-      const formatted = Number(val || 0).toLocaleString('en-IN');
-      document.querySelectorAll('.live-view-count').forEach((node) => {
-        node.textContent = formatted;
-      });
+    function setStatsDisplay(viewsVal, usersVal) {
+      const v = Number(viewsVal || 0).toLocaleString('en-IN');
+      const u = Number(usersVal || 0).toLocaleString('en-IN');
+      document.querySelectorAll('.live-view-count').forEach((node) => { node.textContent = v; });
+      document.querySelectorAll('.live-users-count').forEach((node) => { node.textContent = u; });
     }
 
     function initLiveViewCounter() {
@@ -329,20 +332,44 @@
       if (unsubViews) unsubViews();
 
       unsubViews = fs.onSnapshot(statsRef, (snap) => {
-        const count = snap.exists() ? Number(snap.data().views || 0) : 0;
-        setViewCountDisplay(count);
+        const data = snap.exists() ? snap.data() : {};
+        setStatsDisplay(data.views || 0, data.users || 0);
       }, () => {});
 
-      const sessionKey = 'chanda_ledger_fs_counted_v1';
-      if (!sessionStorage.getItem(sessionKey)) {
+      const viewKey = 'chanda_ledger_fs_counted_v1';
+      if (!sessionStorage.getItem(viewKey)) {
         fs.runTransaction(db, async (tx) => {
           const snap = await tx.get(statsRef);
-          const current = snap.exists() ? Number(snap.data().views || 0) : 0;
-          tx.set(statsRef, { views: current + 1 }, { merge: true });
+          const cur = snap.exists() ? snap.data() : {};
+          const views = Number(cur.views || 0) + 1;
+          const users = Number(cur.users || 0);
+          tx.set(statsRef, { views, users }, { merge: true });
         })
-          .then(() => sessionStorage.setItem(sessionKey, '1'))
+          .then(() => sessionStorage.setItem(viewKey, '1'))
           .catch(() => {});
       }
+    }
+
+    async function countLoggedInUser(user) {
+      if (!user || userCountedInSession) return;
+      const userKey = `chanda_ledger_user_counted_${user.uid}`;
+      if (localStorage.getItem(userKey)) {
+        userCountedInSession = true;
+        return;
+      }
+
+      const statsRef = fs.doc(db, 'stats', 'chandaLedger');
+      try {
+        await fs.runTransaction(db, async (tx) => {
+          const snap = await tx.get(statsRef);
+          const cur = snap.exists() ? snap.data() : {};
+          const views = Number(cur.views || 0);
+          const users = Number(cur.users || 0) + 1;
+          tx.set(statsRef, { views, users }, { merge: true });
+        });
+        localStorage.setItem(userKey, '1');
+        userCountedInSession = true;
+      } catch {}
     }
 
     function showBanner(msg, isErr = false) {
@@ -617,7 +644,7 @@
 
     async function postComment(text, author, mode) {
       const payload = {
-        author: (author || '').trim() || currentUser?.displayName || currentUser?.email || 'Visitor',
+        author: (author || '').trim() || currentUser?.displayName || 'Visitor',
         authorUid: currentUser?.uid || null,
         text: text.trim(),
         replies: [],
@@ -666,7 +693,6 @@
         const refDoc = await fs.addDoc(fs.collection(db, 'rooms'), {
           name,
           ownerUid: currentUser.uid,
-          ownerEmail: (currentUser.email || '').toLowerCase(),
           editors: [currentUser.uid],
           editorEmails: [],
           isPublicView: true,
@@ -872,8 +898,6 @@
       });
 
       const handleCommentActions = async (e) => {
-        const cid = e.target.dataset.cid;
-        const mode = e.target.dataset.mode;
         if (e.target.type === 'submit' && e.target.closest('.reply-form')) {
           e.preventDefault();
           const form = e.target.closest('.reply-form');
@@ -886,7 +910,7 @@
             : fs.doc(db, 'rooms', activeRoomId, 'comments', id);
           await fs.updateDoc(refDoc, {
             replies: fs.arrayUnion({
-              author: currentUser?.displayName || currentUser?.email || 'Admin',
+              author: currentUser?.displayName || 'Admin',
               text,
               date: todayIso()
             })
@@ -895,6 +919,7 @@
           return;
         }
         const delId = e.target.dataset.delC;
+        const mode = e.target.dataset.mode;
         if (delId) {
           const refDoc = (mode === 'global' || !activeRoomId)
             ? fs.doc(db, 'publicComments', delId)
@@ -947,11 +972,12 @@
         currentUser = user;
         hideBanner();
         if (user) {
-          el('userStatus').textContent = user.email || user.displayName || 'Signed in';
+          el('userStatus').textContent = 'Signed in';
           el('loginBtn').style.display = 'none';
           el('logoutBtn').style.display = '';
           el('loginGate').style.display = 'none';
           el('appShell').style.display = '';
+          await countLoggedInUser(user);
           await loadRoomsForUser(user);
         } else {
           stopRoomListeners();
