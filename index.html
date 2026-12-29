@@ -334,7 +334,9 @@
       unsubViews = fs.onSnapshot(statsRef, (snap) => {
         const data = snap.exists() ? snap.data() : {};
         setStatsDisplay(data.views || 0, data.users || 0);
-      }, () => {});
+      }, (err) => {
+        console.error('Stats snapshot failed:', err);
+      });
 
       const viewKey = 'chanda_ledger_fs_counted_v1';
       if (!sessionStorage.getItem(viewKey)) {
@@ -346,7 +348,7 @@
           tx.set(statsRef, { views, users }, { merge: true });
         })
           .then(() => sessionStorage.setItem(viewKey, '1'))
-          .catch(() => {});
+          .catch((err) => console.error('View counter failed:', err));
       }
     }
 
@@ -369,7 +371,10 @@
         });
         localStorage.setItem(userKey, '1');
         userCountedInSession = true;
-      } catch {}
+      } catch (err) {
+        console.error('User counter failed:', err);
+        showBanner('User count error: ' + err.message, true);
+      }
     }
 
     function showBanner(msg, isErr = false) {
