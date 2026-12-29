@@ -519,7 +519,7 @@
         el('rolePill').style.display = '';
         el('rolePill').textContent = isLocalRoom ? 'Local' : owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
         if (isLocalRoom) {
-          showBanner(firestoreBannerMsg || 'Local Room Mode: Yeh data sirf is browser mein hai. Share link ke liye Firestore Rules publish karke + New Room banayein.');
+          showBanner(firestoreBannerMsg || 'Local Room Mode: Yeh data sirf is browser mein hai. Share link ke liye + New Room se cloud room banayein.');
         } else if (!editable) {
           showBanner('View-Only Mode: Aap total chanda, kharcha, balance, entries aur comments dekh sakte hain.');
         } else if (!firestoreBannerMsg) {
@@ -679,7 +679,7 @@
       } catch (err) {
         firestoreFailed = true;
         console.error(err);
-        showBanner('Firestore rooms permission issue: ' + err.message + ' — Rules publish karke + New Room banayein.', true);
+        showBanner('Firestore rooms permission issue: ' + err.message + ' — + New Room se local fallback use ho sakta hai.', true);
       }
 
       if (firestoreFailed && !myRooms.length) {
@@ -832,8 +832,9 @@
         if (!currentUser) return;
         const name = prompt('Naye room ka naam likhein:');
         if (!name?.trim()) return;
+        const cleanName = name.trim();
         const roomData = {
-          name: name.trim(),
+          name: cleanName,
           ownerUid: currentUser.uid,
           ownerEmail: currentUser.email || '',
           editors: [currentUser.uid],
@@ -848,7 +849,18 @@
           el('roomSelect').value = ref.id;
           await subscribeRoom(ref.id);
         } catch (err) {
-          showBanner('Room create error: ' + err.message, true);
+          const localId = `local-${Date.now().toString(36)}`;
+          const localRoom = { id: localId, ...roomData, isPublicView: false };
+          const saved = loadLocal(currentUser.uid, 'rooms').filter((r) => r.id !== localId);
+          saved.unshift(localRoom);
+          saveLocal(currentUser.uid, 'rooms', saved);
+          myRooms = [localRoom, ...myRooms.filter((r) => r.id !== localId)];
+          el('roomSelect').innerHTML = myRooms
+            .map((r) => `<option value="${esc(r.id)}">${esc(roomLabel(r))}</option>`)
+            .join('');
+          el('roomSelect').value = localId;
+          await subscribeRoom(localId);
+          showBanner('Firestore rules active nahi hain, isliye room Local mein save hua: ' + err.message, true);
         }
       });
 
