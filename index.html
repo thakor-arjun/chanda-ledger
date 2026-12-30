@@ -3,990 +3,295 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Chanda Ledger — Tyohar &amp; Community Hisab</title>
+  <meta name="b81a37d25d9efac801401a15a6da0f68601c62d9" content="b81a37d25d9efac801401a15a6da0f68601c62d9" />
+  <title>Chanda — Event &amp; Year-wise Donation Tracker</title>
   <style>
     *, *::before, *::after { box-sizing: border-box; }
     body { margin: 0; font-family: system-ui, -apple-system, sans-serif; background: #f4f5f7; color: #111827; }
-    header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 14px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
+    header { background: #fff; border-bottom: 1px solid #e5e7eb; padding: 16px 24px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; }
     .brand { font-size: 22px; font-weight: 800; color: #b45309; }
-    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
-    button { border: none; border-radius: 999px; padding: 9px 15px; font-weight: 700; cursor: pointer; font-size: 13px; }
+    .auth-box { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; font-size: 14px; }
+    button { border: none; border-radius: 999px; padding: 10px 16px; font-weight: 700; cursor: pointer; font-size: 14px; }
     .btn-primary { background: #b45309; color: #fff; }
-    .btn-expense { background: #991b1b; color: #fff; }
     .btn-secondary { background: #e5e7eb; color: #111827; }
-    .btn-sm { padding: 5px 10px; font-size: 12px; }
-    main { max-width: 1160px; margin: 24px auto; padding: 0 18px; display: grid; gap: 18px; }
+    main { max-width: 1040px; margin: 28px auto; padding: 0 18px; display: grid; gap: 20px; }
+    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; }
     .card { background: #fff; border: 1px solid #e5e7eb; border-radius: 14px; padding: 18px; }
-    .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; }
     .stat-label { font-size: 13px; color: #6b7280; }
-    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; }
-    .stat-sub { font-size: 12px; color: #4b5563; margin-top: 6px; }
-    .stat-expense { color: #991b1b; }
-    .stat-balance { color: #166534; }
-    .forms-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; }
-    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; color: #0f172a; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
     label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; font-weight: 700; color: #374151; }
-    input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 9px 12px; font-size: 14px; background: #fff; }
+    input, select { border: 1px solid #d1d5db; border-radius: 10px; padding: 10px 12px; font-size: 14px; background: #fff; }
+    .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 14px; }
     table { width: 100%; border-collapse: collapse; font-size: 14px; }
     th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid #e5e7eb; }
     th { font-size: 12px; text-transform: uppercase; color: #6b7280; }
-    .banner { background: #fffbeb; border: 1px solid #fcd34d; color: #92400e; padding: 12px 16px; border-radius: 12px; font-size: 14px; font-weight: 600; }
-    .banner-err { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
-    .pill { background: #fef3c7; color: #92400e; padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; }
-    .view-pill { background: #f3f4f6; color: #111827; border: 1px solid #e5e7eb; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
-    .members-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-    .member-chip { display: inline-flex; align-items: center; gap: 8px; background: #f3f4f6; border: 1px solid #e5e7eb; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
-    .member-del { background: #fee2e2; color: #991b1b; padding: 2px 8px; font-size: 11px; border-radius: 999px; }
-    .note { font-size: 12px; color: #6b7280; margin-top: 6px; }
-    footer { max-width: 1160px; margin: 12px auto 32px; padding: 0 18px; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; font-size: 13px; color: #4b5563; }
-    .link-btn { background: none; border: none; color: #b45309; font-weight: 700; padding: 0; text-decoration: underline; }
-    .modal-backdrop { position: fixed; inset: 0; background: rgba(17, 24, 39, 0.55); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 60; }
-    .modal-box { background: #fff; border-radius: 16px; max-width: 520px; width: 100%; padding: 22px; box-shadow: 0 20px 45px rgba(0,0,0,0.25); display: grid; gap: 12px; max-height: 85vh; overflow-y: auto; }
-    .consent-bar { position: fixed; left: 16px; right: 16px; bottom: 16px; max-width: 1120px; margin: 0 auto; background: #111827; color: #fff; border-radius: 14px; padding: 14px 18px; display: none; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; z-index: 50; box-shadow: 0 14px 30px rgba(0,0,0,0.25); }
+    .note { font-size: 12px; color: #6b7280; margin-top: 8px; }
   </style>
 </head>
 <body>
   <header>
-    <div class="row">
-      <div class="brand">Chanda Ledger</div>
-      <span id="rolePill" class="pill" style="display:none;"></span>
-      <span class="view-pill" title="Total live website views">👁 <span class="live-view-count">—</span> views</span>
-    </div>
-    <div class="row">
-      <span id="userStatus">Google Login Required</span>
+    <div class="brand">Chanda Ledger</div>
+    <div class="auth-box">
+      <span id="userStatus">Mode: Demo (localStorage)</span>
       <button id="loginBtn" class="btn-primary" type="button">Google Login</button>
       <button id="logoutBtn" class="btn-secondary" type="button" style="display:none;">Logout</button>
     </div>
   </header>
 
-  <main id="loginGate">
-    <section class="card" style="text-align:center; padding:36px;">
-      <h1 style="margin:0 0 10px; font-size:28px;">Chanda Ledger — Tyohar &amp; Chanda Hisab</h1>
-      <p style="color:#4b5563; max-width:640px; margin:0 auto 14px;">
-        Apni Google ID se login karein. Har user ka data alag rahega — pehle tyohar ka type chunein, room banayein, entries save karein aur view-only link share karein.
-      </p>
-      <div class="row" style="justify-content:center; margin-bottom:18px;">
-        <span class="view-pill">👁 Total Views: <span class="live-view-count">—</span></span>
-      </div>
-      <button id="gateLoginBtn" class="btn-primary" type="button">Continue with Google</button>
-    </section>
-
-    <section class="card">
-      <h3 style="margin:0 0 10px;">Public Comments &amp; Problems (Sabko Dikhega)</h3>
-      <form id="gateCommentForm" class="row" style="margin-bottom:14px;">
-        <input id="gateCommentName" type="text" placeholder="Aapka naam" required style="width:200px;" />
-        <input id="gateCommentText" type="text" placeholder="Website ki problem ya comment likhein..." required style="flex:1; min-width:220px;" />
-        <button class="btn-primary" type="submit">Post Comment</button>
-      </form>
-      <div id="gateCommentErr" class="note" style="color:#991b1b; display:none; margin-bottom:10px;"></div>
-      <div id="gateCommentsList" style="display:grid; gap:10px;"></div>
-    </section>
-  </main>
-
-  <main id="appShell" style="display:none;">
-    <div id="infoBanner" class="banner" style="display:none;"></div>
-
-    <section class="card">
-      <div class="row" style="justify-content:space-between;">
-        <div class="row">
-          <label style="min-width:260px;">
-            Active Room (Tyohar)
-            <select id="roomSelect"></select>
-          </label>
-          <button id="newRoomBtn" class="btn-primary" type="button">+ New Room</button>
-          <button id="renameRoomBtn" class="btn-secondary" type="button" style="display:none;">Rename Room</button>
-          <button id="deleteRoomBtn" class="btn-expense" type="button" style="display:none;">Delete Room</button>
-          <button id="copyShareBtn" class="btn-secondary" type="button" style="display:none;">Copy View-Only Link</button>
-        </div>
-      </div>
-
-      <div id="editorBox" style="display:none; margin-top:14px; padding-top:14px; border-top:1px solid #e5e7eb;">
-        <div class="row">
-          <input id="editorEmailInput" type="email" placeholder="Editor ka Gmail ID dalein" style="width:260px;" />
-          <button id="addEditorBtn" class="btn-primary" type="button">Allow Edit Rights</button>
-        </div>
-        <div id="editorList" class="members-list"></div>
-        <div id="editorMsg" class="note">Jis email ko aap add karenge, wahi user usi Gmail se login karke is room mein edit kar sakega.</div>
-      </div>
-    </section>
-
-    <section class="card">
-      <h3 style="margin:0 0 10px;">Chanda Lene Wale / Group Contacts</h3>
-      <form id="contactForm" class="row" style="display:none;">
-        <input id="memberNameInput" type="text" placeholder="Naam (e.g. Suresh Bhai)" required style="width:210px;" />
-        <input id="memberPhoneInput" type="tel" placeholder="Mobile Number" required style="width:200px;" maxlength="15" />
-        <button class="btn-secondary" type="submit">+ Add Contact</button>
-      </form>
-      <div id="membersList" class="members-list"></div>
-    </section>
-
+  <main>
     <section class="stats">
       <div class="card">
-        <div class="stat-label">Total Chanda</div>
-        <div id="totalChanda" class="stat-value">₹0</div>
-        <div id="chandaModeSub" class="stat-sub">Cash: ₹0 • Online: ₹0</div>
+        <div class="stat-label">Filtered Total Chanda</div>
+        <div id="totalAmount" class="stat-value">₹0</div>
       </div>
       <div class="card">
-        <div class="stat-label">Total Kharcha</div>
-        <div id="totalExpense" class="stat-value stat-expense">₹0</div>
-        <div id="expenseModeSub" class="stat-sub">Cash: ₹0 • Online: ₹0</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Balance Bacha</div>
-        <div id="netBalance" class="stat-value stat-balance">₹0</div>
-        <div class="stat-sub">Chanda − Kharcha</div>
-      </div>
-      <div class="card">
-        <div class="stat-label">Entries</div>
+        <div class="stat-label">Total Entries</div>
         <div id="totalCount" class="stat-value">0</div>
-        <div id="countSub" class="stat-sub">Chanda: 0 • Kharcha: 0</div>
-      </div>
-    </section>
-
-    <section id="formsSection" class="forms-grid" style="display:none;">
-      <div class="card">
-        <h3 id="chandaFormTitle" style="margin:0 0 12px;">Add Chanda Entry</h3>
-        <form id="chandaForm" class="form-grid">
-          <label>Date<input id="dateInput" type="date" required /></label>
-          <label>Year<input id="yearInput" type="number" value="2026" required /></label>
-          <label>Name<input id="nameInput" type="text" required /></label>
-          <label>Phone Number<input id="phoneInput" type="tel" maxlength="15" placeholder="Optional" /></label>
-          <label>Amount (₹)<input id="amountInput" type="number" min="1" required /></label>
-          <label>Mode<select id="modeInput"><option value="Online">Online</option><option value="Cash">Cash</option></select></label>
-          <div class="row" style="grid-column:1 / -1;">
-            <button id="saveChandaBtn" class="btn-primary" type="submit">Save Chanda</button>
-            <button id="cancelChandaEditBtn" class="btn-secondary" type="button" style="display:none;">Cancel</button>
-          </div>
-        </form>
-      </div>
-
-      <div class="card">
-        <h3 id="expenseFormTitle" style="margin:0 0 12px;">Add Kharcha Entry</h3>
-        <form id="expenseForm" class="form-grid">
-          <label>Date<input id="expDateInput" type="date" required /></label>
-          <label>Year<input id="expYearInput" type="number" value="2026" required /></label>
-          <label style="grid-column:1 / -1;">Kharcha Detail<input id="expTitleInput" type="text" required /></label>
-          <label>Amount (₹)<input id="expAmountInput" type="number" min="1" required /></label>
-          <label>Mode<select id="expModeInput"><option value="Cash">Cash</option><option value="Online">Online</option></select></label>
-          <div class="row" style="grid-column:1 / -1;">
-            <button id="saveExpenseBtn" class="btn-expense" type="submit">Save Kharcha</button>
-            <button id="cancelExpenseEditBtn" class="btn-secondary" type="button" style="display:none;">Cancel</button>
-          </div>
-        </form>
       </div>
     </section>
 
     <section class="card">
-      <div class="row" style="margin-bottom:14px;">
-        <label>Year Filter<select id="filterYear"><option value="ALL">All Years</option></select></label>
-        <label>From Date<input id="filterFromDate" type="date" /></label>
-        <label>To Date<input id="filterToDate" type="date" /></label>
-        <button id="clearFilterBtn" class="btn-secondary" type="button">Clear</button>
-      </div>
+      <h2 style="margin:0 0 12px;font-size:18px;">Add Chanda Entry</h2>
+      <form id="chandaForm" class="form-grid">
+        <label>
+          Event
+          <select id="eventInput" required>
+            <option value="Ganpati">Ganpati</option>
+            <option value="Navratri">Navratri</option>
+            <option value="Mandir Nirman">Mandir Nirman</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label>
+          Year
+          <input id="yearInput" type="number" min="2000" max="2100" value="2026" required />
+        </label>
+        <label>
+          Donor Name
+          <input id="nameInput" type="text" placeholder="e.g. Ramesh Bhai" required />
+        </label>
+        <label>
+          Mobile Number
+          <input id="phoneInput" type="tel" placeholder="9876543210" maxlength="15" required />
+        </label>
+        <label>
+          Amount (₹)
+          <input id="amountInput" type="number" min="1" step="1" placeholder="1100" required />
+        </label>
+        <label>
+          Payment Mode
+          <select id="modeInput">
+            <option value="UPI">UPI</option>
+            <option value="Cash">Cash</option>
+          </select>
+        </label>
+        <div style="grid-column:1 / -1;">
+          <button class="btn-primary" type="submit">Save Chanda</button>
+        </div>
+      </form>
+      <p class="note">Public table mein mobile number privacy ke liye masked dikhega (e.g. 98XXX-XX210). Real multi-user save ke liye neeche Firebase config jodein.</p>
+    </section>
 
-      <h3>Chanda Entries</h3>
-      <div style="overflow-x:auto; margin-bottom:22px;">
-        <table>
-          <thead>
-            <tr><th>Date</th><th>Year</th><th>Name</th><th>Phone</th><th>Mode</th><th>Amount</th><th class="action-col">Action</th></tr>
-          </thead>
-          <tbody id="chandaBody"></tbody>
-        </table>
+    <section class="card">
+      <div class="filters">
+        <label>
+          Filter Event
+          <select id="filterEvent">
+            <option value="ALL">All Events</option>
+            <option value="Ganpati">Ganpati</option>
+            <option value="Navratri">Navratri</option>
+            <option value="Mandir Nirman">Mandir Nirman</option>
+            <option value="Other">Other</option>
+          </select>
+        </label>
+        <label>
+          Filter Year
+          <select id="filterYear">
+            <option value="ALL">All Years</option>
+          </select>
+        </label>
       </div>
-
-      <h3>Kharcha Entries</h3>
       <div style="overflow-x:auto;">
         <table>
           <thead>
-            <tr><th>Date</th><th>Year</th><th>Detail</th><th>Mode</th><th>Amount</th><th class="action-col">Action</th></tr>
+            <tr>
+              <th>Year</th>
+              <th>Event</th>
+              <th>Donor</th>
+              <th>Mobile</th>
+              <th>Mode</th>
+              <th>Amount</th>
+              <th>Added By</th>
+            </tr>
           </thead>
-          <tbody id="expenseBody"></tbody>
+          <tbody id="rowsBody"></tbody>
         </table>
       </div>
     </section>
-
-    <section class="card">
-      <h3 style="margin:0 0 10px;">Public Comments &amp; Replies (Sabko Dikhega)</h3>
-      <form id="appCommentForm" class="row" style="margin-bottom:14px;">
-        <input id="appCommentName" type="text" placeholder="Aapka naam (optional)" style="width:200px;" />
-        <input id="appCommentText" type="text" placeholder="Problem ya comment likhein..." required style="flex:1; min-width:220px;" />
-        <button class="btn-primary" type="submit">Post Comment</button>
-      </form>
-      <div id="appCommentsList" style="display:grid; gap:10px;"></div>
-    </section>
   </main>
 
-  <footer>
-    <span>Chanda Ledger • Support: athakor00909@gmail.com</span>
-    <div class="row">
-      <button id="openPrivacyBtn" class="link-btn" type="button">Privacy Policy</button>
-      <button id="openTermsBtn" class="link-btn" type="button">Terms &amp; Conditions</button>
-    </div>
-  </footer>
-
-  <div id="consentBar" class="consent-bar">
-    <span style="font-size:13px; max-width:760px;">
-      Is website par cookies/local storage aur advertising partners (jaise Google AdSense) ka use ho sakta hai. Aage badhne ke liye Privacy Policy aur Terms accept karein.
-    </span>
-    <div class="row">
-      <button id="consentPolicyBtn" class="btn-secondary btn-sm" type="button">Privacy Policy</button>
-      <button id="consentAcceptBtn" class="btn-primary btn-sm" type="button">Accept &amp; Continue</button>
-    </div>
-  </div>
-
-  <div id="roomModal" class="modal-backdrop">
-    <div class="modal-box">
-      <h3 id="roomModalTitle" style="margin:0;">Aap kis type ka chanda le rahe ho?</h3>
-      <label>Tyohar / Room Chunein
-        <select id="presetRoomSelect">
-          <option value="Ganesh Utsav (Ganesh Chaturthi)">Ganesh Utsav (Ganesh Chaturthi)</option>
-          <option value="Navratri / Garba">Navratri / Garba</option>
-          <option value="Durga Puja">Durga Puja</option>
-          <option value="__MANUAL__">+ Manual / Apna Tyohar Likhein</option>
-        </select>
-      </label>
-      <label id="manualRoomWrap" style="display:none;">Manual Tyohar Ka Naam
-        <input id="manualRoomInput" type="text" placeholder="e.g. Holi Milan 2026" />
-      </label>
-      <div class="row" style="justify-content:flex-end;">
-        <button id="cancelRoomModalBtn" class="btn-secondary" type="button">Cancel</button>
-        <button id="confirmRoomModalBtn" class="btn-primary" type="button">Create Room</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="confirmModal" class="modal-backdrop">
-    <div class="modal-box">
-      <h3 id="confirmTitle" style="margin:0;">Confirm</h3>
-      <p id="confirmMessage" style="margin:0; color:#374151;"></p>
-      <input id="confirmInput" type="text" style="display:none;" />
-      <div class="row" style="justify-content:flex-end;">
-        <button id="confirmNoBtn" class="btn-secondary" type="button">No</button>
-        <button id="confirmYesBtn" class="btn-expense" type="button">Yes</button>
-      </div>
-    </div>
-  </div>
-
-  <div id="legalModal" class="modal-backdrop">
-    <div class="modal-box">
-      <h3 id="legalTitle" style="margin:0;">Privacy Policy</h3>
-      <div id="legalBody" style="font-size:14px; line-height:1.55; color:#374151;"></div>
-      <div class="row" style="justify-content:flex-end;">
-        <button id="closeLegalBtn" class="btn-primary" type="button">Close</button>
-      </div>
-    </div>
-  </div>
-
   <script type="module">
-    const FIREBASE_CONFIG = {
-      apiKey: "AIzaSyBF25MHGoqxDrsn3DueJsZbBhThUnRiPxs",
-      authDomain: "chanda-ledger.firebaseapp.com",
-      projectId: "chanda-ledger",
-      storageBucket: "chanda-ledger.firebasestorage.app",
-      messagingSenderId: "44084396160",
-      appId: "1:44084396160:web:b08c435bbab1e9931a6665"
-    };
-    const SUPER_ADMIN_EMAIL = 'athakor00909@gmail.com';
-    const CONSENT_KEY = 'chanda_consent_v1';
-    const params = new URLSearchParams(location.search);
-    const sharedRoomId = params.get('room');
+    // Optional: Replace with your Firebase project config to enable real Google Auth + Firestore sync.
+    const FIREBASE_CONFIG = null;
 
-    let auth, db, authMod, fs;
+    const LOCAL_KEY = 'chanda_demo_entries_v1';
     let currentUser = null;
-    let activeRoomId = sharedRoomId || '';
-    let activeRoom = null;
-    let myRooms = [];
-    let donations = [], expenses = [], members = [], roomComments = [], globalComments = [];
-    let editingChandaId = null, editingExpenseId = null;
-    let unsubD = null, unsubE = null, unsubM = null, unsubRC = null, unsubGC = null, unsubViews = null;
-    let confirmResolver = null;
+    let entries = loadLocal();
+    let db = null;
+    let auth = null;
+    let firestoreMod = null;
 
-    const el = (id) => document.getElementById(id);
-    const esc = (s) => String(s || '').replace(/[&<>"']/g, (m) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
-    const maskPhone = (raw) => {
-      const d = String(raw || '').replace(/\D/g, '');
-      return d.length < 6 ? 'XXXXX' : `${d.slice(0,2)}XXX-XX${d.slice(-3)}`;
-    };
-    const todayIso = () => new Date().toISOString().slice(0, 10);
-    const isOwner = () => Boolean(currentUser && activeRoom && activeRoom.ownerUid === currentUser.uid);
-    const canEdit = () => {
-      if (!currentUser || !activeRoom) return false;
-      const email = (currentUser.email || '').toLowerCase();
-      return activeRoom.ownerUid === currentUser.uid
-        || (activeRoom.editors || []).includes(currentUser.uid)
-        || (activeRoom.editorEmails || []).map((e) => String(e).toLowerCase()).includes(email);
-    };
-    const isSuperAdmin = () => Boolean(currentUser && (currentUser.email || '').toLowerCase() === SUPER_ADMIN_EMAIL);
+    const loginBtn = document.getElementById('loginBtn');
+    const logoutBtn = document.getElementById('logoutBtn');
+    const userStatus = document.getElementById('userStatus');
+    const form = document.getElementById('chandaForm');
+    const filterEvent = document.getElementById('filterEvent');
+    const filterYear = document.getElementById('filterYear');
+    const rowsBody = document.getElementById('rowsBody');
+    const totalAmountEl = document.getElementById('totalAmount');
+    const totalCountEl = document.getElementById('totalCount');
 
-    function setViewsDisplay(viewsVal) {
-      const v = Number(viewsVal || 0).toLocaleString('en-IN');
-      document.querySelectorAll('.live-view-count').forEach((node) => { node.textContent = v; });
+    function loadLocal() {
+      try { return JSON.parse(localStorage.getItem(LOCAL_KEY) || '[]'); }
+      catch { return []; }
     }
 
-    function initLiveViewCounter() {
-      const statsRef = fs.doc(db, 'stats', 'chandaLedger');
-      if (unsubViews) unsubViews();
-
-      unsubViews = fs.onSnapshot(statsRef, (snap) => {
-        const data = snap.exists() ? snap.data() : {};
-        setViewsDisplay(data.views || 0);
-      }, (err) => {
-        console.error('Views snapshot failed:', err);
-      });
-
-      const viewKey = 'chanda_ledger_fs_counted_v1';
-      if (!sessionStorage.getItem(viewKey)) {
-        fs.runTransaction(db, async (tx) => {
-          const snap = await tx.get(statsRef);
-          const current = snap.exists() ? Number(snap.data().views || 0) : 0;
-          tx.set(statsRef, { views: current + 1 }, { merge: true });
-        })
-          .then(() => sessionStorage.setItem(viewKey, '1'))
-          .catch((err) => console.error('View counter failed:', err));
-      }
+    function saveLocal(items) {
+      localStorage.setItem(LOCAL_KEY, JSON.stringify(items));
     }
 
-    function showBanner(msg, isErr = false) {
-      el('infoBanner').style.display = '';
-      el('infoBanner').className = isErr ? 'banner banner-err' : 'banner';
-      el('infoBanner').textContent = msg;
-    }
-    function hideBanner() { el('infoBanner').style.display = 'none'; }
-    function stopRoomListeners() {
-      [unsubD, unsubE, unsubM, unsubRC].forEach((fn) => fn && fn());
-      unsubD = unsubE = unsubM = unsubRC = null;
+    function maskPhone(raw) {
+      const digits = String(raw || '').replace(/\D/g, '');
+      if (digits.length < 6) return 'XXXXX';
+      return `${digits.slice(0, 2)}XXX-XX${digits.slice(-3)}`;
     }
 
-    function openLegal(type) {
-      if (type === 'privacy') {
-        el('legalTitle').textContent = 'Privacy Policy';
-        el('legalBody').innerHTML = `
-          <p><strong>1. Data Collection:</strong> Google login se aapka email/UID aur aapke banaye rooms, chanda/kharcha entries, contacts aur public comments Firestore mein store hote hain.</p>
-          <p><strong>2. Phone Privacy:</strong> Donor ka phone number sirf Room Owner ko dikhta hai; view-only/editors ke liye masked rehta hai.</p>
-          <p><strong>3. Ads &amp; Cookies:</strong> Future ads (jaise Google AdSense) ke liye cookies ya local storage ka upyog ho sakta hai.</p>
-          <p><strong>4. Contact:</strong> Queries ke liye athakor00909@gmail.com par sampark karein.</p>
-        `;
-      } else {
-        el('legalTitle').textContent = 'Terms &amp; Conditions';
-        el('legalBody').innerHTML = `
-          <p><strong>1. Responsibility:</strong> Room Owner aur invited editors apne chanda, kharcha aur contact entries ki accuracy ke liye zimmedar hain.</p>
-          <p><strong>2. Public Comments:</strong> Public comments sabko dikhte hain; abusive ya spam content delete kiya ja sakta hai.</p>
-          <p><strong>3. Availability:</strong> Service "as-is" basis par milti hai; owner apne rooms ka backup rakhein.</p>
-        `;
-      }
-      el('legalModal').style.display = 'flex';
+    function escapeHtml(str) {
+      return String(str || '').replace(/[&<>"']/g, (m) => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[m]));
     }
 
-    function openConfirm({ title, message, inputValue = null, yesText = 'Yes', isDanger = true }) {
-      return new Promise((resolve) => {
-        confirmResolver = resolve;
-        el('confirmTitle').textContent = title;
-        el('confirmMessage').textContent = message;
-        el('confirmYesBtn').textContent = yesText;
-        el('confirmYesBtn').className = isDanger ? 'btn-expense' : 'btn-primary';
-        if (inputValue !== null) {
-          el('confirmInput').style.display = '';
-          el('confirmInput').value = inputValue;
-        } else {
-          el('confirmInput').style.display = 'none';
-          el('confirmInput').value = '';
-        }
-        el('confirmModal').style.display = 'flex';
-      });
-    }
-    function closeConfirm(result) {
-      el('confirmModal').style.display = 'none';
-      if (confirmResolver) { const r = confirmResolver; confirmResolver = null; r(result); }
-    }
-
-    function renderCommentsList(targetId, list, mode) {
-      const box = el(targetId);
-      if (!box) return;
-      if (!list.length) {
-        box.innerHTML = '<span class="note">Abhi koi comment nahi hai.</span>';
-        return;
-      }
-      const canReply = mode === 'global' ? isSuperAdmin() : isOwner();
-      box.innerHTML = list.map((c) => `
-        <div class="card" style="padding:12px; background:#f9fafb;">
-          <div class="row" style="justify-content:space-between;">
-            <strong>${esc(c.author || 'Visitor')}</strong>
-            <div class="row" style="gap:8px;">
-              <span class="note">${esc(c.date || '')}</span>
-              ${(canReply || (currentUser && c.authorUid === currentUser.uid))
-                ? `<button class="member-del" type="button" data-del-c="${esc(c.id)}" data-mode="${mode}">Delete</button>` : ''}
-            </div>
-          </div>
-          <p style="margin:6px 0 8px;">${esc(c.text)}</p>
-          <div style="display:grid; gap:6px; margin-left:12px; border-left:2px solid #e5e7eb; padding-left:10px;">
-            ${(c.replies || []).map((r) => `<div style="font-size:13px;"><strong>${esc(r.author || 'Admin')}:</strong> ${esc(r.text)}</div>`).join('')}
-          </div>
-          ${canReply ? `
-            <form class="row reply-form" data-cid="${esc(c.id)}" data-mode="${mode}" style="margin-top:8px;">
-              <input type="text" name="reply" placeholder="Reply likhein..." required style="flex:1; min-width:180px;" />
-              <button class="btn-secondary btn-sm" type="submit">Reply</button>
-            </form>
-          ` : ''}
-        </div>
-      `).join('');
+    function syncYearOptions() {
+      const prev = filterYear.value;
+      const years = [...new Set(entries.map((e) => String(e.year)))].sort((a, b) => b.localeCompare(a));
+      filterYear.innerHTML = '<option value="ALL">All Years</option>' +
+        years.map((y) => `<option value="${y}">${y}</option>`).join('');
+      if (years.includes(prev)) filterYear.value = prev;
     }
 
     function render() {
-      const owner = isOwner();
-      const editable = canEdit();
+      syncYearOptions();
+      const ev = filterEvent.value;
+      const yr = filterYear.value;
+      const filtered = entries.filter((e) =>
+        (ev === 'ALL' || e.event === ev) &&
+        (yr === 'ALL' || String(e.year) === yr)
+      );
 
-      el('formsSection').style.display = editable ? '' : 'none';
-      el('editorBox').style.display = owner ? '' : 'none';
-      el('contactForm').style.display = owner ? '' : 'none';
-      el('renameRoomBtn').style.display = owner ? '' : 'none';
-      el('deleteRoomBtn').style.display = owner ? '' : 'none';
-      el('copyShareBtn').style.display = activeRoomId ? '' : 'none';
-      document.querySelectorAll('.action-col').forEach((th) => { th.style.display = editable ? '' : 'none'; });
+      const sum = filtered.reduce((acc, e) => acc + Number(e.amount || 0), 0);
+      totalAmountEl.textContent = `₹${sum.toLocaleString('en-IN')}`;
+      totalCountEl.textContent = String(filtered.length);
 
-      if (activeRoom) {
-        el('rolePill').style.display = '';
-        el('rolePill').textContent = owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
-        if (!editable) showBanner('View-Only Mode: Aap total chanda, kharcha, balance, entries aur contacts dekh sakte hain.');
-      }
-
-      const editors = activeRoom?.editorEmails || [];
-      el('editorList').innerHTML = editors.length
-        ? editors.map((em) => `<span class="member-chip"><strong>${esc(em)}</strong>${owner ? `<button class="member-del" type="button" data-del-editor="${esc(em)}">Remove</button>` : ''}</span>`).join('')
-        : '<span class="note">Koi extra editor add nahi hai.</span>';
-
-      el('membersList').innerHTML = members.length
-        ? members.map((m) => `<span class="member-chip"><strong>${esc(m.name)}</strong> • ${esc(m.phone)}${owner ? `<button class="member-del" type="button" data-del-member="${esc(m.id)}">Delete</button>` : ''}</span>`).join('')
-        : '<span class="note">Koi contact save nahi hai.</span>';
-
-      const fy = el('filterYear').value;
-      const from = el('filterFromDate').value;
-      const to = el('filterToDate').value;
-      const yrs = [...new Set([...donations, ...expenses].map((x) => String(x.year || '')))].filter(Boolean).sort((a,b) => b.localeCompare(a));
-      el('filterYear').innerHTML = '<option value="ALL">All Years</option>' + yrs.map((y) => `<option value="${y}">${y}</option>`).join('');
-      if (yrs.includes(fy)) el('filterYear').value = fy;
-
-      const match = (x) => {
-        if (fy !== 'ALL' && String(x.year) !== fy) return false;
-        if (from && (!x.date || x.date < from)) return false;
-        if (to && (!x.date || x.date > to)) return false;
-        return true;
-      };
-      const fd = donations.filter(match);
-      const fx = expenses.filter(match);
-
-      const sum = (arr) => arr.reduce((a, x) => {
-        const amt = Number(x.amount || 0);
-        a.total += amt;
-        if ((x.mode || '').toLowerCase() === 'online') a.online += amt; else a.cash += amt;
-        return a;
-      }, { total: 0, cash: 0, online: 0 });
-
-      const dS = sum(fd), xS = sum(fx), bal = dS.total - xS.total;
-      el('totalChanda').textContent = `₹${dS.total.toLocaleString('en-IN')}`;
-      el('chandaModeSub').textContent = `Cash: ₹${dS.cash.toLocaleString('en-IN')} • Online: ₹${dS.online.toLocaleString('en-IN')}`;
-      el('totalExpense').textContent = `₹${xS.total.toLocaleString('en-IN')}`;
-      el('expenseModeSub').textContent = `Cash: ₹${xS.cash.toLocaleString('en-IN')} • Online: ₹${xS.online.toLocaleString('en-IN')}`;
-      el('netBalance').textContent = `${bal < 0 ? '-' : ''}₹${Math.abs(bal).toLocaleString('en-IN')}`;
-      el('totalCount').textContent = String(fd.length + fx.length);
-      el('countSub').textContent = `Chanda: ${fd.length} • Kharcha: ${fx.length}`;
-
-      el('chandaBody').innerHTML = fd.length ? fd.map((x) => `
-        <tr>
-          <td>${esc(x.date || '-')}</td><td>${esc(x.year)}</td><td>${esc(x.donorName)}</td>
-          <td>${esc(owner ? (x.phone || '-') : maskPhone(x.phone))}</td>
-          <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          ${editable ? `<td>
-            <button class="btn-secondary btn-sm" data-edit="donations" data-id="${x.id}">Edit</button>
-            <button class="btn-secondary btn-sm" data-del="donations" data-id="${x.id}">Delete</button>
-          </td>` : ''}
-        </tr>`).join('') : `<tr><td colspan="${editable ? 7 : 6}">Koi chanda entry nahi.</td></tr>`;
-
-      el('expenseBody').innerHTML = fx.length ? fx.map((x) => `
-        <tr>
-          <td>${esc(x.date || '-')}</td><td>${esc(x.year)}</td><td>${esc(x.title)}</td>
-          <td>${esc(x.mode)}</td><td>₹${Number(x.amount).toLocaleString('en-IN')}</td>
-          ${editable ? `<td>
-            <button class="btn-secondary btn-sm" data-edit="expenses" data-id="${x.id}">Edit</button>
-            <button class="btn-secondary btn-sm" data-del="expenses" data-id="${x.id}">Delete</button>
-          </td>` : ''}
-        </tr>`).join('') : `<tr><td colspan="${editable ? 6 : 5}">Koi kharcha entry nahi.</td></tr>`;
-
-      renderCommentsList('appCommentsList', roomComments.length ? roomComments : globalComments, 'room');
-      renderCommentsList('gateCommentsList', globalComments, 'global');
-    }
-
-    async function subscribeRoom(roomId) {
-      stopRoomListeners();
-      activeRoomId = roomId || '';
-      activeRoom = null;
-      donations = []; expenses = []; members = []; roomComments = [];
-      editingChandaId = null; editingExpenseId = null;
-      if (!activeRoomId) { render(); return; }
-
-      try {
-        const snap = await fs.getDoc(fs.doc(db, 'rooms', activeRoomId));
-        activeRoom = snap.exists() ? snap.data() : null;
-      } catch (err) {
-        showBanner('Room load error: ' + err.message, true);
-      }
-      if (!activeRoom) { render(); return; }
-
-      unsubD = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'donations'), (s) => {
-        donations = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-        render();
-      }, (err) => showBanner('Donations error: ' + err.message, true));
-
-      unsubE = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'expenses'), (s) => {
-        expenses = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-        render();
-      }, (err) => showBanner('Expenses error: ' + err.message, true));
-
-      unsubM = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'members'), (s) => {
-        members = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (a.createdAt||0) - (b.createdAt||0));
-        render();
-      });
-
-      unsubRC = fs.onSnapshot(fs.collection(db, 'rooms', activeRoomId, 'comments'), (s) => {
-        roomComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-        render();
-      });
-      render();
-    }
-
-    function openRoomModal(isFirstLogin = false) {
-      el('roomModalTitle').textContent = isFirstLogin
-        ? 'Aap kis type ka chanda le rahe ho?'
-        : 'Naya Room Banayein';
-      el('presetRoomSelect').value = 'Ganesh Utsav (Ganesh Chaturthi)';
-      el('manualRoomWrap').style.display = 'none';
-      el('manualRoomInput').value = '';
-      el('roomModal').style.display = 'flex';
-    }
-
-    async function loadRoomsForUser(userOrUid) {
-      const uid = typeof userOrUid === 'string' ? userOrUid : userOrUid?.uid;
-      const emailLower = (typeof userOrUid === 'object' ? userOrUid?.email : currentUser?.email || '').toLowerCase();
-      if (!uid) {
-        myRooms = [];
-        el('roomSelect').innerHTML = '<option value="">Pehle + New Room banayein</option>';
-        await subscribeRoom('');
+      if (!filtered.length) {
+        rowsBody.innerHTML = '<tr><td colspan="7">Is filter ke liye koi chanda entry nahi mili.</td></tr>';
         return;
       }
 
-      const map = new Map();
-      try {
-        const sOwner = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('ownerUid', '==', uid)));
-        sOwner.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
-      } catch (err) {
-        showBanner('Rooms load error: ' + err.message, true);
-      }
-      try {
-        const sEditor = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('editors', 'array-contains', uid)));
-        sEditor.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
-      } catch {}
-      if (emailLower) {
-        try {
-          const sEmail = await fs.getDocs(fs.query(fs.collection(db, 'rooms'), fs.where('editorEmails', 'array-contains', emailLower)));
-          sEmail.docs.forEach((d) => map.set(d.id, { id: d.id, ...d.data() }));
-        } catch {}
-      }
-
-      myRooms = [...map.values()].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-      const opts = [...myRooms];
-
-      if (sharedRoomId && !opts.some((r) => r.id === sharedRoomId)) {
-        try {
-          const sSnap = await fs.getDoc(fs.doc(db, 'rooms', sharedRoomId));
-          if (sSnap.exists()) opts.unshift({ id: sharedRoomId, ...sSnap.data() });
-        } catch {}
-      }
-
-      el('roomSelect').innerHTML = opts.length
-        ? opts.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')
-        : '<option value="">Pehle + New Room banayein</option>';
-
-      const target = (activeRoomId && opts.some((r) => r.id === activeRoomId))
-        ? activeRoomId
-        : ((sharedRoomId && opts.some((r) => r.id === sharedRoomId)) ? sharedRoomId : (opts[0]?.id || ''));
-      el('roomSelect').value = target;
-      await subscribeRoom(target);
-
-      if (!myRooms.length && !sharedRoomId) {
-        openRoomModal(true);
-      }
+      rowsBody.innerHTML = filtered.map((e) => `
+        <tr>
+          <td>${escapeHtml(e.year)}</td>
+          <td>${escapeHtml(e.event)}</td>
+          <td>${escapeHtml(e.donorName)}</td>
+          <td>${escapeHtml(e.phoneMasked)}</td>
+          <td>${escapeHtml(e.mode)}</td>
+          <td>₹${Number(e.amount).toLocaleString('en-IN')}</td>
+          <td>${escapeHtml(e.addedBy || 'Demo User')}</td>
+        </tr>
+      `).join('');
     }
 
-    async function postComment(text, author, mode) {
-      const payload = {
-        author: (author || '').trim() || currentUser?.displayName || 'Visitor',
-        authorUid: currentUser?.uid || null,
-        text: text.trim(),
-        replies: [],
-        date: todayIso(),
-        createdAt: Date.now()
-      };
-      if (mode === 'global' || !activeRoomId) {
-        await fs.addDoc(fs.collection(db, 'publicComments'), payload);
-      } else {
-        await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'comments'), payload);
-      }
-    }
-
-    function bindEvents() {
-      const signIn = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()).catch((e) => showBanner(e.message, true));
-      el('loginBtn').addEventListener('click', signIn);
-      el('gateLoginBtn').addEventListener('click', signIn);
-      el('logoutBtn').addEventListener('click', () => authMod.signOut(auth));
-
-      el('openPrivacyBtn').addEventListener('click', () => openLegal('privacy'));
-      el('openTermsBtn').addEventListener('click', () => openLegal('terms'));
-      el('consentPolicyBtn').addEventListener('click', () => openLegal('privacy'));
-      el('closeLegalBtn').addEventListener('click', () => { el('legalModal').style.display = 'none'; });
-      el('consentAcceptBtn').addEventListener('click', () => {
-        localStorage.setItem(CONSENT_KEY, '1');
-        el('consentBar').style.display = 'none';
-      });
-
-      el('confirmNoBtn').addEventListener('click', () => closeConfirm(null));
-      el('confirmYesBtn').addEventListener('click', () => {
-        const inp = el('confirmInput').style.display !== 'none' ? el('confirmInput').value : true;
-        closeConfirm(inp);
-      });
-
-      el('roomSelect').addEventListener('change', (e) => subscribeRoom(e.target.value));
-      el('newRoomBtn').addEventListener('click', () => openRoomModal(false));
-      el('cancelRoomModalBtn').addEventListener('click', () => { el('roomModal').style.display = 'none'; });
-      el('presetRoomSelect').addEventListener('change', (e) => {
-        el('manualRoomWrap').style.display = e.target.value === '__MANUAL__' ? '' : 'none';
-      });
-      el('confirmRoomModalBtn').addEventListener('click', async () => {
-        if (!currentUser) return;
-        const preset = el('presetRoomSelect').value;
-        const name = (preset === '__MANUAL__' ? el('manualRoomInput').value : preset).trim();
-        if (!name) return;
-        const refDoc = await fs.addDoc(fs.collection(db, 'rooms'), {
-          name,
-          ownerUid: currentUser.uid,
-          editors: [currentUser.uid],
-          editorEmails: [],
-          isPublicView: true,
-          createdAt: Date.now()
-        });
-        el('roomModal').style.display = 'none';
-        activeRoomId = refDoc.id;
-        await loadRoomsForUser(currentUser);
-      });
-
-      el('renameRoomBtn').addEventListener('click', async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const nextName = await openConfirm({
-          title: 'Rename Room',
-          message: 'Naya room/tyohar naam likhein:',
-          inputValue: activeRoom?.name || '',
-          yesText: 'Save',
-          isDanger: false
-        });
-        if (!nextName || typeof nextName !== 'string' || !nextName.trim()) return;
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: nextName.trim() });
-        await loadRoomsForUser(currentUser);
-      });
-
-      el('deleteRoomBtn').addEventListener('click', async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const ok = await openConfirm({
-          title: 'Delete Room',
-          message: 'Kya aap is room ko permanently delete karna chahte hain?',
-          yesText: 'Delete',
-          isDanger: true
-        });
-        if (!ok) return;
-        await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
-        activeRoomId = '';
-        await loadRoomsForUser(currentUser);
-      });
-
-      el('copyShareBtn').addEventListener('click', async () => {
-        const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
-        await navigator.clipboard?.writeText(url);
-        showBanner('View-only share link copy ho gaya hai.');
-      });
-
-      el('addEditorBtn').addEventListener('click', async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const email = el('editorEmailInput').value.trim().toLowerCase();
-        if (!email) return;
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), {
-          editorEmails: fs.arrayUnion(email)
-        });
-        el('editorEmailInput').value = '';
-        activeRoom.editorEmails = [...new Set([...(activeRoom.editorEmails || []), email])];
-        render();
-      });
-
-      el('editorList').addEventListener('click', async (e) => {
-        const em = e.target.dataset.delEditor;
-        if (!em || !isOwner() || !activeRoomId) return;
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), {
-          editorEmails: fs.arrayRemove(em)
-        });
-        activeRoom.editorEmails = (activeRoom.editorEmails || []).filter((x) => x !== em);
-        render();
-      });
-
-      el('contactForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!isOwner() || !activeRoomId) return;
-        await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'members'), {
-          name: el('memberNameInput').value.trim(),
-          phone: el('memberPhoneInput').value.trim(),
-          createdAt: Date.now()
-        });
-        e.target.reset();
-      });
-
-      el('membersList').addEventListener('click', async (e) => {
-        const id = e.target.dataset.delMember;
-        if (!id || !isOwner() || !activeRoomId) return;
-        await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', id));
-      });
-
-      el('chandaForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!canEdit() || !activeRoomId) return;
-        const payload = {
-          date: el('dateInput').value,
-          year: Number(el('yearInput').value),
-          donorName: el('nameInput').value.trim(),
-          phone: el('phoneInput').value.trim(),
-          amount: Number(el('amountInput').value),
-          mode: el('modeInput').value,
-          createdAt: Date.now()
-        };
-        if (editingChandaId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'donations', editingChandaId), payload);
-          editingChandaId = null;
-          el('cancelChandaEditBtn').style.display = 'none';
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), payload);
-        }
-        e.target.reset();
-        el('dateInput').value = todayIso();
-      });
-
-      el('cancelChandaEditBtn').addEventListener('click', () => {
-        editingChandaId = null;
-        el('chandaForm').reset();
-        el('dateInput').value = todayIso();
-        el('cancelChandaEditBtn').style.display = 'none';
-      });
-
-      el('expenseForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!canEdit() || !activeRoomId) return;
-        const payload = {
-          date: el('expDateInput').value,
-          year: Number(el('expYearInput').value),
-          title: el('expTitleInput').value.trim(),
-          amount: Number(el('expAmountInput').value),
-          mode: el('expModeInput').value,
-          createdAt: Date.now()
-        };
-        if (editingExpenseId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'expenses', editingExpenseId), payload);
-          editingExpenseId = null;
-          el('cancelExpenseEditBtn').style.display = 'none';
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), payload);
-        }
-        e.target.reset();
-        el('expDateInput').value = todayIso();
-      });
-
-      el('cancelExpenseEditBtn').addEventListener('click', () => {
-        editingExpenseId = null;
-        el('expenseForm').reset();
-        el('expDateInput').value = todayIso();
-        el('cancelExpenseEditBtn').style.display = 'none';
-      });
-
-      const handleTableClick = async (e) => {
-        if (!canEdit() || !activeRoomId) return;
-        const col = e.target.dataset.edit || e.target.dataset.del;
-        const id = e.target.dataset.id;
-        if (!col || !id) return;
-
-        if (e.target.dataset.edit) {
-          if (col === 'donations') {
-            const item = donations.find((x) => x.id === id);
-            if (!item) return;
-            editingChandaId = id;
-            el('dateInput').value = item.date || '';
-            el('yearInput').value = item.year || 2026;
-            el('nameInput').value = item.donorName || '';
-            el('phoneInput').value = item.phone || '';
-            el('amountInput').value = item.amount || '';
-            el('modeInput').value = item.mode || 'Online';
-            el('cancelChandaEditBtn').style.display = '';
-          } else {
-            const item = expenses.find((x) => x.id === id);
-            if (!item) return;
-            editingExpenseId = id;
-            el('expDateInput').value = item.date || '';
-            el('expYearInput').value = item.year || 2026;
-            el('expTitleInput').value = item.title || '';
-            el('expAmountInput').value = item.amount || '';
-            el('expModeInput').value = item.mode || 'Cash';
-            el('cancelExpenseEditBtn').style.display = '';
-          }
-        } else if (e.target.dataset.del) {
-          const ok = await openConfirm({
-            title: 'Delete Entry',
-            message: 'Kya aap is entry ko delete karna chahte hain?',
-            yesText: 'Delete',
-            isDanger: true
-          });
-          if (!ok) return;
-          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, col, id));
-        }
-      };
-      el('chandaBody').addEventListener('click', handleTableClick);
-      el('expenseBody').addEventListener('click', handleTableClick);
-
-      ['filterYear', 'filterFromDate', 'filterToDate'].forEach((id) => el(id).addEventListener('change', render));
-      el('clearFilterBtn').addEventListener('click', () => {
-        el('filterYear').value = 'ALL';
-        el('filterFromDate').value = '';
-        el('filterToDate').value = '';
-        render();
-      });
-
-      el('gateCommentForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        el('gateCommentErr').style.display = 'none';
-        try {
-          await postComment(el('gateCommentText').value, el('gateCommentName').value, 'global');
-          e.target.reset();
-        } catch (err) {
-          console.error('Gate comment error:', err);
-          el('gateCommentErr').textContent = 'Comment post nahi ho paaya: ' + err.message;
-          el('gateCommentErr').style.display = '';
-        }
-      });
-      el('appCommentForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        try {
-          await postComment(el('appCommentText').value, el('appCommentName').value, 'room');
-          e.target.reset();
-        } catch (err) {
-          console.error('App comment error:', err);
-          showBanner('Comment post nahi ho paaya: ' + err.message, true);
-        }
-      });
-
-      const handleCommentActions = async (e) => {
-        if (e.target.type === 'submit' && e.target.closest('.reply-form')) {
-          e.preventDefault();
-          const form = e.target.closest('.reply-form');
-          const id = form.dataset.cid;
-          const m = form.dataset.mode;
-          const text = form.querySelector('input[name="reply"]').value.trim();
-          if (!text) return;
-          const refDoc = (m === 'global' || !activeRoomId)
-            ? fs.doc(db, 'publicComments', id)
-            : fs.doc(db, 'rooms', activeRoomId, 'comments', id);
-          await fs.updateDoc(refDoc, {
-            replies: fs.arrayUnion({
-              author: currentUser?.displayName || 'Admin',
-              text,
-              date: todayIso()
-            })
-          });
-          form.reset();
-          return;
-        }
-        const delId = e.target.dataset.delC;
-        const mode = e.target.dataset.mode;
-        if (delId) {
-          const refDoc = (mode === 'global' || !activeRoomId)
-            ? fs.doc(db, 'publicComments', delId)
-            : fs.doc(db, 'rooms', activeRoomId, 'comments', delId);
-          await fs.deleteDoc(refDoc);
-        }
-      };
-      el('gateCommentsList').addEventListener('click', handleCommentActions);
-      el('gateCommentsList').addEventListener('submit', (e) => {
-        if (e.target.classList.contains('reply-form')) {
-          e.preventDefault();
-          e.target.querySelector('button[type="submit"]')?.click();
-        }
-      });
-      el('appCommentsList').addEventListener('click', handleCommentActions);
-      el('appCommentsList').addEventListener('submit', (e) => {
-        if (e.target.classList.contains('reply-form')) {
-          e.preventDefault();
-          e.target.querySelector('button[type="submit"]')?.click();
-        }
-      });
-    }
-
-    async function init() {
-      const [{ initializeApp }, authPkg, fsPkg] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
-      ]);
-      authMod = authPkg;
-      fs = fsPkg;
+    async function initFirebase() {
+      if (!FIREBASE_CONFIG) return;
+      const { initializeApp } = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js');
+      const authMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js');
+      firestoreMod = await import('https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js');
 
       const app = initializeApp(FIREBASE_CONFIG);
       auth = authMod.getAuth(app);
-      db = fs.getFirestore(app);
+      db = firestoreMod.getFirestore(app);
 
-      el('dateInput').value = todayIso();
-      el('expDateInput').value = todayIso();
-      if (!localStorage.getItem(CONSENT_KEY)) el('consentBar').style.display = 'flex';
+      loginBtn.addEventListener('click', () => {
+        const provider = new authMod.GoogleAuthProvider();
+        authMod.signInWithPopup(auth, provider);
+      });
 
-      bindEvents();
-      initLiveViewCounter();
+      logoutBtn.addEventListener('click', () => authMod.signOut(auth));
 
-      unsubGC = fs.onSnapshot(
-        fs.collection(db, 'publicComments'),
-        (s) => {
-          globalComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-          render();
-        },
-        (err) => {
-          console.error('Public comments listener failed:', err);
-          const box = el('gateCommentsList');
-          if (box) box.innerHTML = `<span class="note">Comments load error: ${esc(err.message)}</span>`;
-        }
-      );
-
-      authMod.onAuthStateChanged(auth, async (user) => {
+      authMod.onAuthStateChanged(auth, (user) => {
         currentUser = user;
-        hideBanner();
-        if (user) {
-          el('userStatus').textContent = 'Signed in';
-          el('loginBtn').style.display = 'none';
-          el('logoutBtn').style.display = '';
-          el('loginGate').style.display = 'none';
-          el('appShell').style.display = '';
-          await loadRoomsForUser(user);
-        } else {
-          stopRoomListeners();
-          activeRoom = null;
-          el('rolePill').style.display = 'none';
-          el('userStatus').textContent = 'Google Login Required';
-          el('loginBtn').style.display = '';
-          el('logoutBtn').style.display = 'none';
-          el('loginGate').style.display = '';
-          el('appShell').style.display = 'none';
-          render();
-        }
+        userStatus.textContent = user ? `Signed in: ${user.email}` : 'Sign in to save to cloud';
+        loginBtn.style.display = user ? 'none' : '';
+        logoutBtn.style.display = user ? '' : 'none';
+      });
+
+      const q = firestoreMod.query(firestoreMod.collection(db, 'donations'), firestoreMod.orderBy('createdAt', 'desc'));
+      firestoreMod.onSnapshot(q, (snap) => {
+        entries = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+        render();
       });
     }
 
-    init().catch((err) => showBanner('Init error: ' + err.message, true));
+    if (!FIREBASE_CONFIG) {
+      loginBtn.addEventListener('click', () => {
+        currentUser = { email: 'demo@local', uid: 'demo' };
+        userStatus.textContent = 'Demo Google Login active';
+        loginBtn.style.display = 'none';
+        logoutBtn.style.display = '';
+      });
+      logoutBtn.addEventListener('click', () => {
+        currentUser = null;
+        userStatus.textContent = 'Mode: Demo (localStorage)';
+        loginBtn.style.display = '';
+        logoutBtn.style.display = 'none';
+      });
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const entry = {
+        event: document.getElementById('eventInput').value,
+        year: Number(document.getElementById('yearInput').value),
+        donorName: document.getElementById('nameInput').value.trim(),
+        phoneMasked: maskPhone(document.getElementById('phoneInput').value),
+        amount: Number(document.getElementById('amountInput').value),
+        mode: document.getElementById('modeInput').value,
+        addedBy: currentUser?.email || 'Demo User',
+        createdAt: Date.now(),
+      };
+
+      if (FIREBASE_CONFIG && db) {
+        if (!currentUser) {
+          alert('Pehle Google Login karein.');
+          return;
+        }
+        await firestoreMod.addDoc(firestoreMod.collection(db, 'donations'), entry);
+      } else {
+        entries.unshift(entry);
+        saveLocal(entries);
+        render();
+      }
+
+      form.reset();
+      document.getElementById('yearInput').value = String(entry.year);
+    });
+
+    filterEvent.addEventListener('change', render);
+    filterYear.addEventListener('change', render);
+
+    initFirebase();
+    render();
   </script>
 </body>
 </html>
