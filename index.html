@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
 <head>
+  <meta name="b81a37d25d9efac801401a15a6da0f68601c62d9" content="b81a37d25d9efac801401a15a6da0f68601c62d9" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chanda Ledger — Tyohar &amp; Community Hisab</title>
@@ -145,7 +146,7 @@
     <section id="formsSection" class="forms-grid" style="display:none;">
       <div class="card">
         <h3 id="chandaFormTitle" style="margin:0 0 12px;">Add Chanda Entry</h3>
-        <form id="chandaForm" class="form-grid">
+        <form id="chandaForm" class="form-grid" novalidate>
           <label>Date<input id="dateInput" type="date" required /></label>
           <label>Year<input id="yearInput" type="number" value="2026" required /></label>
           <label>Name<input id="nameInput" type="text" required /></label>
@@ -161,7 +162,7 @@
 
       <div class="card">
         <h3 id="expenseFormTitle" style="margin:0 0 12px;">Add Kharcha Entry</h3>
-        <form id="expenseForm" class="form-grid">
+        <form id="expenseForm" class="form-grid" novalidate>
           <label>Date<input id="expDateInput" type="date" required /></label>
           <label>Year<input id="expYearInput" type="number" value="2026" required /></label>
           <label style="grid-column:1 / -1;">Kharcha Detail<input id="expTitleInput" type="text" required /></label>
@@ -225,7 +226,7 @@
 
   <div id="consentBar" class="consent-bar">
     <span style="font-size:13px; max-width:760px;">
-      Is website par cookies/local storage aur advertising partners ka use ho sakta hai. Aage badhne ke liye Privacy Policy aur Terms accept karein.
+      Is website par cookies/local storage ka use ho sakta hai. Aage badhne ke liye Privacy Policy aur Terms accept karein.
     </span>
     <div class="row">
       <button id="consentPolicyBtn" class="btn-secondary btn-sm" type="button">Privacy Policy</button>
@@ -324,6 +325,12 @@
     };
     const isSuperAdmin = () => Boolean(currentUser && (currentUser.email || "").toLowerCase() === SUPER_ADMIN_EMAIL);
 
+    // Stop accidental form reloads (e.g., if external scripts intercept submit)
+    document.addEventListener("submit", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+    }, true);
+
     function setTodayDefaults() {
       const today = new Date().toISOString().slice(0, 10);
       const year = String(new Date().getFullYear());
@@ -380,18 +387,12 @@
       inp.value = defaultValue;
       el("confirmModal").style.display = "flex";
       if (needInput) inp.focus();
-
-      return new Promise((resolve) => {
-        confirmResolver = resolve;
-      });
+      return new Promise((resolve) => { confirmResolver = resolve; });
     }
 
     function closeConfirm(result) {
       el("confirmModal").style.display = "none";
-      if (confirmResolver) {
-        confirmResolver(result);
-        confirmResolver = null;
-      }
+      if (confirmResolver) { confirmResolver(result); confirmResolver = null; }
     }
 
     function openLegal(type) {
@@ -412,9 +413,7 @@
         .filter(Boolean)
         .sort((a, b) => b.localeCompare(a));
       const nextHtml = '<option value="ALL">All Years</option>' + yrs.map((y) => `<option value="${esc(y)}">${esc(y)}</option>`).join("");
-      if (select.innerHTML !== nextHtml) {
-        select.innerHTML = nextHtml;
-      }
+      if (select.innerHTML !== nextHtml) select.innerHTML = nextHtml;
       select.value = (currentVal === "ALL" || yrs.includes(currentVal)) ? currentVal : "ALL";
     }
 
@@ -657,13 +656,11 @@
       await authMod.signInWithPopup(auth, provider);
     }
 
-    // Auth & Room selection
     el("loginBtn").addEventListener("click", () => doGoogleLogin().catch((e) => showBanner(e.message, true)));
     el("gateLoginBtn").addEventListener("click", () => doGoogleLogin().catch((e) => showBanner(e.message, true)));
     el("logoutBtn").addEventListener("click", () => authMod.signOut(auth));
     el("roomSelect").addEventListener("change", (e) => subscribeRoom(e.target.value));
 
-    // Consent & Legal modals
     if (!localStorage.getItem(CONSENT_KEY)) el("consentBar").style.display = "flex";
     el("consentAcceptBtn").addEventListener("click", () => {
       localStorage.setItem(CONSENT_KEY, "1");
@@ -674,20 +671,19 @@
     el("openTermsBtn").addEventListener("click", () => openLegal("terms"));
     el("closeLegalBtn").addEventListener("click", () => { el("legalModal").style.display = "none"; });
 
-    // Confirm modal
     el("confirmYesBtn").addEventListener("click", () => {
       const inp = el("confirmInput");
       closeConfirm(inp.style.display === "none" ? true : inp.value);
     });
     el("confirmNoBtn").addEventListener("click", () => closeConfirm(null));
 
-    // Room modal
     el("newRoomBtn").addEventListener("click", () => openRoomModal("create"));
     el("renameRoomBtn").addEventListener("click", () => openRoomModal("rename"));
     el("cancelRoomModalBtn").addEventListener("click", () => { el("roomModal").style.display = "none"; });
     el("presetRoomSelect").addEventListener("change", (e) => {
       el("manualRoomWrap").style.display = e.target.value === "__MANUAL__" ? "" : "none";
     });
+
     el("confirmRoomModalBtn").addEventListener("click", async () => {
       if (!currentUser) return;
       const preset = el("presetRoomSelect").value;
@@ -703,8 +699,9 @@
             name: roomName,
             ownerUid: currentUser.uid,
             ownerEmail: (currentUser.email || "").toLowerCase(),
-            editors: [],
+            editors: [currentUser.uid],
             editorEmails: [],
+            isPublicView: false,
             createdAt: Date.now()
           });
           activeRoomId = docRef.id;
@@ -745,7 +742,6 @@
       }
     });
 
-    // Editors
     el("addEditorBtn").addEventListener("click", async () => {
       if (!activeRoomId || !isOwner()) return;
       const email = el("editorEmailInput").value.trim().toLowerCase();
@@ -776,7 +772,6 @@
       }
     });
 
-    // Contacts
     el("contactForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!activeRoomId || !isOwner()) return;
@@ -784,9 +779,7 @@
       const phone = el("memberPhoneInput").value.trim();
       if (!name || !phone) return;
       try {
-        await fs.addDoc(fs.collection(db, "rooms", activeRoomId, "members"), {
-          name, phone, createdAt: Date.now()
-        });
+        await fs.addDoc(fs.collection(db, "rooms", activeRoomId, "members"), { name, phone, createdAt: Date.now() });
         el("contactForm").reset();
       } catch (err) {
         showBanner("Contact save error: " + err.message, true);
@@ -803,16 +796,22 @@
       }
     });
 
-    // Chanda Form
     el("chandaForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!activeRoomId || !canEdit()) return;
+      const donorName = el("nameInput").value.trim();
+      const amount = Number(el("amountInput").value);
+      const year = Number(el("yearInput").value);
+      const date = el("dateInput").value;
+      if (!donorName || !amount || amount < 1 || !year || !date) {
+        return showBanner("Date, Year, Name aur Amount (1+) sahi se bharein.", true);
+      }
       const payload = {
-        date: el("dateInput").value,
-        year: Number(el("yearInput").value),
-        donorName: el("nameInput").value.trim(),
+        date,
+        year,
+        donorName,
         phone: el("phoneInput").value.trim(),
-        amount: Number(el("amountInput").value),
+        amount,
         mode: el("modeInput").value
       };
       try {
@@ -822,21 +821,28 @@
           await fs.addDoc(fs.collection(db, "rooms", activeRoomId, "donations"), { ...payload, createdAt: Date.now() });
         }
         resetChandaForm();
+        showBanner("Chanda entry save ho gayi.");
       } catch (err) {
         showBanner("Chanda save error: " + err.message, true);
       }
     });
     el("cancelChandaEditBtn").addEventListener("click", resetChandaForm);
 
-    // Expense Form
     el("expenseForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       if (!activeRoomId || !canEdit()) return;
+      const title = el("expTitleInput").value.trim();
+      const amount = Number(el("expAmountInput").value);
+      const year = Number(el("expYearInput").value);
+      const date = el("expDateInput").value;
+      if (!title || !amount || amount < 1 || !year || !date) {
+        return showBanner("Date, Year, Detail aur Amount (1+) sahi se bharein.", true);
+      }
       const payload = {
-        date: el("expDateInput").value,
-        year: Number(el("expYearInput").value),
-        title: el("expTitleInput").value.trim(),
-        amount: Number(el("expAmountInput").value),
+        date,
+        year,
+        title,
+        amount,
         mode: el("expModeInput").value
       };
       try {
@@ -846,13 +852,13 @@
           await fs.addDoc(fs.collection(db, "rooms", activeRoomId, "expenses"), { ...payload, createdAt: Date.now() });
         }
         resetExpenseForm();
+        showBanner("Kharcha entry save ho gayi.");
       } catch (err) {
         showBanner("Kharcha save error: " + err.message, true);
       }
     });
     el("cancelExpenseEditBtn").addEventListener("click", resetExpenseForm);
 
-    // Table Edit / Delete delegation
     async function handleTableAction(e) {
       const editBtn = e.target.closest("[data-edit]");
       const delBtn = e.target.closest("[data-del]");
@@ -905,7 +911,6 @@
     el("chandaBody").addEventListener("click", handleTableAction);
     el("expenseBody").addEventListener("click", handleTableAction);
 
-    // Filters
     ["filterYear", "filterFromDate", "filterToDate"].forEach((id) => {
       el(id).addEventListener("change", render);
     });
@@ -916,14 +921,13 @@
       render();
     });
 
-    // Comments
     el("gateCommentForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       const author = el("gateCommentName").value.trim() || "Visitor";
       const text = el("gateCommentText").value.trim();
       if (!text) return;
       try {
-        await fs.addDoc(fs.collection(db, "globalComments"), {
+        await fs.addDoc(fs.collection(db, "publicComments"), {
           author,
           text,
           authorUid: currentUser?.uid || null,
@@ -944,7 +948,7 @@
       if (!text) return;
       const targetCol = activeRoomId
         ? fs.collection(db, "rooms", activeRoomId, "comments")
-        : fs.collection(db, "globalComments");
+        : fs.collection(db, "publicComments");
       try {
         await fs.addDoc(targetCol, {
           author,
@@ -966,7 +970,7 @@
       const id = btn.getAttribute("data-del-c");
       const mode = btn.getAttribute("data-mode");
       const ref = mode === "global" || !activeRoomId
-        ? fs.doc(db, "globalComments", id)
+        ? fs.doc(db, "publicComments", id)
         : fs.doc(db, "rooms", activeRoomId, "comments", id);
       try {
         await fs.deleteDoc(ref);
@@ -977,9 +981,8 @@
     el("gateCommentsList").addEventListener("click", handleCommentDelete);
     el("appCommentsList").addEventListener("click", handleCommentDelete);
 
-    // Init
     setTodayDefaults();
-    unsubGC = fs.onSnapshot(fs.collection(db, "globalComments"), (s) => {
+    unsubGC = fs.onSnapshot(fs.collection(db, "publicComments"), (s) => {
       globalComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
       render();
     }, () => {});
