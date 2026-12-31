@@ -1,6 +1,7 @@
 <!doctype html>
 <html lang="en">
-<head><meta name="b81a37d25d9efac801401a15a6da0f68601c62d9" content="b81a37d25d9efac801401a15a6da0f68601c62d9" />
+<head>
+  <meta name="b81a37d25d9efac801401a15a6da0f68601c62d9" content="b81a37d25d9efac801401a15a6da0f68601c62d9" />
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Chanda Ledger — Tyohar &amp; Community Hisab</title>
@@ -222,19 +223,21 @@
       <button id="openTermsBtn" class="link-btn" type="button">Terms &amp; Conditions</button>
     </div>
   </footer>
-<!-- HilltopAds Zone 7803149 -->
-<script>
-(function(dxgijl){
-var d = document,
-    s = d.createElement('script'),
-    l = d.currentScript || d.scripts[d.scripts.length - 1];
-s.settings = dxgijl || {};
-s.src = "\/\/repentantcold.com\/b\/X.V\/sEdrGXld0hYPWzcl\/zeSml9Ku\/ZCUvlwkcP\/TncC4EM\/DFMVxFNFDtkqtvN\/zMgHwdM\/znEZ1\/MXwZ";
-s.async = true;
-s.referrerPolicy = 'no-referrer-when-downgrade';
-l.parentNode.insertBefore(s, l);
-})({})
-</script>
+
+  <!-- HilltopAds Zone 7803149 -->
+  <script>
+  (function(dxgijl){
+  var d = document,
+      s = d.createElement('script'),
+      l = d.currentScript || d.scripts[d.scripts.length - 1];
+  s.settings = dxgijl || {};
+  s.src = "\/\/repentantcold.com\/b\/X.V\/sEdrGXld0hYPWzcl\/zeSml9Ku\/ZCUvlwkcP\/TncC4EM\/DFMVxFNFDtkqtvN\/zMgHwdM\/znEZ1\/MXwZ";
+  s.async = true;
+  s.referrerPolicy = 'no-referrer-when-downgrade';
+  l.parentNode.insertBefore(s, l);
+  })({})
+  </script>
+
   <div id="consentBar" class="consent-bar">
     <span style="font-size:13px; max-width:760px;">
       Is website par cookies/local storage aur advertising partners (jaise Google AdSense) ka use ho sakta hai. Aage badhne ke liye Privacy Policy aur Terms accept karein.
@@ -289,6 +292,10 @@ l.parentNode.insertBefore(s, l);
   </div>
 
   <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import * as authMod from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import * as fs from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
     const FIREBASE_CONFIG = {
       apiKey: "AIzaSyBF25MHGoqxDrsn3DueJsZbBhThUnRiPxs",
       authDomain: "chanda-ledger.firebaseapp.com",
@@ -302,7 +309,10 @@ l.parentNode.insertBefore(s, l);
     const params = new URLSearchParams(location.search);
     const sharedRoomId = params.get('room');
 
-    let auth, db, authMod, fs;
+    const app = initializeApp(FIREBASE_CONFIG);
+    const auth = authMod.getAuth(app);
+    const db = fs.getFirestore(app);
+
     let currentUser = null;
     let activeRoomId = sharedRoomId || '';
     let activeRoom = null;
@@ -318,7 +328,6 @@ l.parentNode.insertBefore(s, l);
       const d = String(raw || '').replace(/\D/g, '');
       return d.length < 6 ? 'XXXXX' : `${d.slice(0,2)}XXX-XX${d.slice(-3)}`;
     };
-    const todayIso = () => new Date().toISOString().slice(0, 10);
     const isOwner = () => Boolean(currentUser && activeRoom && activeRoom.ownerUid === currentUser.uid);
     const canEdit = () => {
       if (!currentUser || !activeRoom) return false;
@@ -341,9 +350,7 @@ l.parentNode.insertBefore(s, l);
       unsubViews = fs.onSnapshot(statsRef, (snap) => {
         const data = snap.exists() ? snap.data() : {};
         setViewsDisplay(data.views || 0);
-      }, (err) => {
-        console.error('Views snapshot failed:', err);
-      });
+      }, (err) => console.error('Views snapshot failed:', err));
 
       const viewKey = 'chanda_ledger_fs_counted_v1';
       if (!sessionStorage.getItem(viewKey)) {
@@ -368,48 +375,6 @@ l.parentNode.insertBefore(s, l);
       unsubD = unsubE = unsubM = unsubRC = null;
     }
 
-    function openLegal(type) {
-      if (type === 'privacy') {
-        el('legalTitle').textContent = 'Privacy Policy';
-        el('legalBody').innerHTML = `
-          <p><strong>1. Data Collection:</strong> Google login se aapka email/UID aur aapke banaye rooms, chanda/kharcha entries, contacts aur public comments Firestore mein store hote hain.</p>
-          <p><strong>2. Phone Privacy:</strong> Donor ka phone number sirf Room Owner ko dikhta hai; view-only/editors ke liye masked rehta hai.</p>
-          <p><strong>3. Ads &amp; Cookies:</strong> Future ads (jaise Google AdSense) ke liye cookies ya local storage ka upyog ho sakta hai.</p>
-          <p><strong>4. Contact:</strong> Queries ke liye athakor00909@gmail.com par sampark karein.</p>
-        `;
-      } else {
-        el('legalTitle').textContent = 'Terms &amp; Conditions';
-        el('legalBody').innerHTML = `
-          <p><strong>1. Responsibility:</strong> Room Owner aur invited editors apne chanda, kharcha aur contact entries ki accuracy ke liye zimmedar hain.</p>
-          <p><strong>2. Public Comments:</strong> Public comments sabko dikhte hain; abusive ya spam content delete kiya ja sakta hai.</p>
-          <p><strong>3. Availability:</strong> Service "as-is" basis par milti hai; owner apne rooms ka backup rakhein.</p>
-        `;
-      }
-      el('legalModal').style.display = 'flex';
-    }
-
-    function openConfirm({ title, message, inputValue = null, yesText = 'Yes', isDanger = true }) {
-      return new Promise((resolve) => {
-        confirmResolver = resolve;
-        el('confirmTitle').textContent = title;
-        el('confirmMessage').textContent = message;
-        el('confirmYesBtn').textContent = yesText;
-        el('confirmYesBtn').className = isDanger ? 'btn-expense' : 'btn-primary';
-        if (inputValue !== null) {
-          el('confirmInput').style.display = '';
-          el('confirmInput').value = inputValue;
-        } else {
-          el('confirmInput').style.display = 'none';
-          el('confirmInput').value = '';
-        }
-        el('confirmModal').style.display = 'flex';
-      });
-    }
-    function closeConfirm(result) {
-      el('confirmModal').style.display = 'none';
-      if (confirmResolver) { const r = confirmResolver; confirmResolver = null; r(result); }
-    }
-
     function renderCommentsList(targetId, list, mode) {
       const box = el(targetId);
       if (!box) return;
@@ -432,12 +397,6 @@ l.parentNode.insertBefore(s, l);
           <div style="display:grid; gap:6px; margin-left:12px; border-left:2px solid #e5e7eb; padding-left:10px;">
             ${(c.replies || []).map((r) => `<div style="font-size:13px;"><strong>${esc(r.author || 'Admin')}:</strong> ${esc(r.text)}</div>`).join('')}
           </div>
-          ${canReply ? `
-            <form class="row reply-form" data-cid="${esc(c.id)}" data-mode="${mode}" style="margin-top:8px;">
-              <input type="text" name="reply" placeholder="Reply likhein..." required style="flex:1; min-width:180px;" />
-              <button class="btn-secondary btn-sm" type="submit">Reply</button>
-            </form>
-          ` : ''}
         </div>
       `).join('');
     }
@@ -458,6 +417,9 @@ l.parentNode.insertBefore(s, l);
         el('rolePill').style.display = '';
         el('rolePill').textContent = owner ? 'Owner' : editable ? 'Editor' : 'View-Only';
         if (!editable) showBanner('View-Only Mode: Aap total chanda, kharcha, balance, entries aur contacts dekh sakte hain.');
+      } else {
+        el('rolePill').style.display = 'none';
+        hideBanner();
       }
 
       const editors = activeRoom?.editorEmails || [];
@@ -531,7 +493,6 @@ l.parentNode.insertBefore(s, l);
       activeRoomId = roomId || '';
       activeRoom = null;
       donations = []; expenses = []; members = []; roomComments = [];
-      editingChandaId = null; editingExpenseId = null;
       if (!activeRoomId) { render(); return; }
 
       try {
@@ -564,16 +525,6 @@ l.parentNode.insertBefore(s, l);
       render();
     }
 
-    function openRoomModal(isFirstLogin = false) {
-      el('roomModalTitle').textContent = isFirstLogin
-        ? 'Aap kis type ka chanda le rahe ho?'
-        : 'Naya Room Banayein';
-      el('presetRoomSelect').value = 'Ganesh Utsav (Ganesh Chaturthi)';
-      el('manualRoomWrap').style.display = 'none';
-      el('manualRoomInput').value = '';
-      el('roomModal').style.display = 'flex';
-    }
-
     async function loadRoomsForUser(userOrUid) {
       const uid = typeof userOrUid === 'string' ? userOrUid : userOrUid?.uid;
       const emailLower = (typeof userOrUid === 'object' ? userOrUid?.email : currentUser?.email || '').toLowerCase();
@@ -602,382 +553,68 @@ l.parentNode.insertBefore(s, l);
         } catch {}
       }
 
-      myRooms = [...map.values()].sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-      const opts = [...myRooms];
-
-      if (sharedRoomId && !opts.some((r) => r.id === sharedRoomId)) {
+      myRooms = [...map.values()];
+      if (activeRoomId && !myRooms.some((r) => r.id === activeRoomId)) {
         try {
-          const sSnap = await fs.getDoc(fs.doc(db, 'rooms', sharedRoomId));
-          if (sSnap.exists()) opts.unshift({ id: sharedRoomId, ...sSnap.data() });
+          const snap = await fs.getDoc(fs.doc(db, 'rooms', activeRoomId));
+          if (snap.exists()) myRooms.unshift({ id: snap.id, ...snap.data() });
         } catch {}
       }
 
-      el('roomSelect').innerHTML = opts.length
-        ? opts.map((r) => `<option value="${esc(r.id)}">${esc(r.name)}</option>`).join('')
+      el('roomSelect').innerHTML = myRooms.length
+        ? myRooms.map((r) => `<option value="${esc(r.id)}">${esc(r.name || r.id)}</option>`).join('')
         : '<option value="">Pehle + New Room banayein</option>';
 
-      const target = (activeRoomId && opts.some((r) => r.id === activeRoomId))
+      const targetId = activeRoomId && myRooms.some((r) => r.id === activeRoomId)
         ? activeRoomId
-        : ((sharedRoomId && opts.some((r) => r.id === sharedRoomId)) ? sharedRoomId : (opts[0]?.id || ''));
-      el('roomSelect').value = target;
-      await subscribeRoom(target);
-
-      if (!myRooms.length && !sharedRoomId) {
-        openRoomModal(true);
-      }
+        : (myRooms[0]?.id || '');
+      el('roomSelect').value = targetId;
+      await subscribeRoom(targetId);
     }
 
-    async function postComment(text, author, mode) {
-      const payload = {
-        author: (author || '').trim() || currentUser?.displayName || 'Visitor',
-        authorUid: currentUser?.uid || null,
-        text: text.trim(),
-        replies: [],
-        date: todayIso(),
-        createdAt: Date.now()
-      };
-      if (mode === 'global' || !activeRoomId) {
-        await fs.addDoc(fs.collection(db, 'publicComments'), payload);
+    async function doGoogleLogin() {
+      const provider = new authMod.GoogleAuthProvider();
+      await authMod.signInWithPopup(auth, provider);
+    }
+
+    el('loginBtn').addEventListener('click', () => doGoogleLogin().catch((e) => alert(e.message)));
+    el('gateLoginBtn').addEventListener('click', () => doGoogleLogin().catch((e) => alert(e.message)));
+    el('logoutBtn').addEventListener('click', () => authMod.signOut(auth));
+    el('roomSelect').addEventListener('change', (e) => subscribeRoom(e.target.value));
+
+    if (!localStorage.getItem(CONSENT_KEY)) el('consentBar').style.display = 'flex';
+    el('consentAcceptBtn').addEventListener('click', () => {
+      localStorage.setItem(CONSENT_KEY, '1');
+      el('consentBar').style.display = 'none';
+    });
+
+    unsubGC = fs.onSnapshot(fs.collection(db, 'globalComments'), (s) => {
+      globalComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
+      render();
+    }, () => {});
+
+    initLiveViewCounter();
+
+    authMod.onAuthStateChanged(auth, async (user) => {
+      currentUser = user;
+      if (user) {
+        el('loginGate').style.display = 'none';
+        el('appShell').style.display = '';
+        el('loginBtn').style.display = 'none';
+        el('logoutBtn').style.display = '';
+        el('userStatus').textContent = user.email || user.displayName || 'Logged In';
+        await loadRoomsForUser(user);
       } else {
-        await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'comments'), payload);
+        stopRoomListeners();
+        el('appShell').style.display = 'none';
+        el('loginGate').style.display = '';
+        el('logoutBtn').style.display = 'none';
+        el('loginBtn').style.display = '';
+        el('userStatus').textContent = 'Google Login Required';
+        if (sharedRoomId) await subscribeRoom(sharedRoomId);
+        render();
       }
-    }
-
-    function bindEvents() {
-      const signIn = () => authMod.signInWithPopup(auth, new authMod.GoogleAuthProvider()).catch((e) => showBanner(e.message, true));
-      el('loginBtn').addEventListener('click', signIn);
-      el('gateLoginBtn').addEventListener('click', signIn);
-      el('logoutBtn').addEventListener('click', () => authMod.signOut(auth));
-
-      el('openPrivacyBtn').addEventListener('click', () => openLegal('privacy'));
-      el('openTermsBtn').addEventListener('click', () => openLegal('terms'));
-      el('consentPolicyBtn').addEventListener('click', () => openLegal('privacy'));
-      el('closeLegalBtn').addEventListener('click', () => { el('legalModal').style.display = 'none'; });
-      el('consentAcceptBtn').addEventListener('click', () => {
-        localStorage.setItem(CONSENT_KEY, '1');
-        el('consentBar').style.display = 'none';
-      });
-
-      el('confirmNoBtn').addEventListener('click', () => closeConfirm(null));
-      el('confirmYesBtn').addEventListener('click', () => {
-        const inp = el('confirmInput').style.display !== 'none' ? el('confirmInput').value : true;
-        closeConfirm(inp);
-      });
-
-      el('roomSelect').addEventListener('change', (e) => subscribeRoom(e.target.value));
-      el('newRoomBtn').addEventListener('click', () => openRoomModal(false));
-      el('cancelRoomModalBtn').addEventListener('click', () => { el('roomModal').style.display = 'none'; });
-      el('presetRoomSelect').addEventListener('change', (e) => {
-        el('manualRoomWrap').style.display = e.target.value === '__MANUAL__' ? '' : 'none';
-      });
-      el('confirmRoomModalBtn').addEventListener('click', async () => {
-        if (!currentUser) return;
-        const preset = el('presetRoomSelect').value;
-        const name = (preset === '__MANUAL__' ? el('manualRoomInput').value : preset).trim();
-        if (!name) return;
-        const refDoc = await fs.addDoc(fs.collection(db, 'rooms'), {
-          name,
-          ownerUid: currentUser.uid,
-          editors: [currentUser.uid],
-          editorEmails: [],
-          isPublicView: true,
-          createdAt: Date.now()
-        });
-        el('roomModal').style.display = 'none';
-        activeRoomId = refDoc.id;
-        await loadRoomsForUser(currentUser);
-      });
-
-      el('renameRoomBtn').addEventListener('click', async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const nextName = await openConfirm({
-          title: 'Rename Room',
-          message: 'Naya room/tyohar naam likhein:',
-          inputValue: activeRoom?.name || '',
-          yesText: 'Save',
-          isDanger: false
-        });
-        if (!nextName || typeof nextName !== 'string' || !nextName.trim()) return;
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), { name: nextName.trim() });
-        await loadRoomsForUser(currentUser);
-      });
-
-      el('deleteRoomBtn').addEventListener('click', async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const ok = await openConfirm({
-          title: 'Delete Room',
-          message: 'Kya aap is room ko permanently delete karna chahte hain?',
-          yesText: 'Delete',
-          isDanger: true
-        });
-        if (!ok) return;
-        await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId));
-        activeRoomId = '';
-        await loadRoomsForUser(currentUser);
-      });
-
-      el('copyShareBtn').addEventListener('click', async () => {
-        const url = `${location.origin}${location.pathname}?room=${encodeURIComponent(activeRoomId)}`;
-        await navigator.clipboard?.writeText(url);
-        showBanner('View-only share link copy ho gaya hai.');
-      });
-
-      el('addEditorBtn').addEventListener('click', async () => {
-        if (!isOwner() || !activeRoomId) return;
-        const email = el('editorEmailInput').value.trim().toLowerCase();
-        if (!email) return;
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), {
-          editorEmails: fs.arrayUnion(email)
-        });
-        el('editorEmailInput').value = '';
-        activeRoom.editorEmails = [...new Set([...(activeRoom.editorEmails || []), email])];
-        render();
-      });
-
-      el('editorList').addEventListener('click', async (e) => {
-        const em = e.target.dataset.delEditor;
-        if (!em || !isOwner() || !activeRoomId) return;
-        await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId), {
-          editorEmails: fs.arrayRemove(em)
-        });
-        activeRoom.editorEmails = (activeRoom.editorEmails || []).filter((x) => x !== em);
-        render();
-      });
-
-      el('contactForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!isOwner() || !activeRoomId) return;
-        await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'members'), {
-          name: el('memberNameInput').value.trim(),
-          phone: el('memberPhoneInput').value.trim(),
-          createdAt: Date.now()
-        });
-        e.target.reset();
-      });
-
-      el('membersList').addEventListener('click', async (e) => {
-        const id = e.target.dataset.delMember;
-        if (!id || !isOwner() || !activeRoomId) return;
-        await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, 'members', id));
-      });
-
-      el('chandaForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!canEdit() || !activeRoomId) return;
-        const payload = {
-          date: el('dateInput').value,
-          year: Number(el('yearInput').value),
-          donorName: el('nameInput').value.trim(),
-          phone: el('phoneInput').value.trim(),
-          amount: Number(el('amountInput').value),
-          mode: el('modeInput').value,
-          createdAt: Date.now()
-        };
-        if (editingChandaId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'donations', editingChandaId), payload);
-          editingChandaId = null;
-          el('cancelChandaEditBtn').style.display = 'none';
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'donations'), payload);
-        }
-        e.target.reset();
-        el('dateInput').value = todayIso();
-      });
-
-      el('cancelChandaEditBtn').addEventListener('click', () => {
-        editingChandaId = null;
-        el('chandaForm').reset();
-        el('dateInput').value = todayIso();
-        el('cancelChandaEditBtn').style.display = 'none';
-      });
-
-      el('expenseForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        if (!canEdit() || !activeRoomId) return;
-        const payload = {
-          date: el('expDateInput').value,
-          year: Number(el('expYearInput').value),
-          title: el('expTitleInput').value.trim(),
-          amount: Number(el('expAmountInput').value),
-          mode: el('expModeInput').value,
-          createdAt: Date.now()
-        };
-        if (editingExpenseId) {
-          await fs.updateDoc(fs.doc(db, 'rooms', activeRoomId, 'expenses', editingExpenseId), payload);
-          editingExpenseId = null;
-          el('cancelExpenseEditBtn').style.display = 'none';
-        } else {
-          await fs.addDoc(fs.collection(db, 'rooms', activeRoomId, 'expenses'), payload);
-        }
-        e.target.reset();
-        el('expDateInput').value = todayIso();
-      });
-
-      el('cancelExpenseEditBtn').addEventListener('click', () => {
-        editingExpenseId = null;
-        el('expenseForm').reset();
-        el('expDateInput').value = todayIso();
-        el('cancelExpenseEditBtn').style.display = 'none';
-      });
-
-      const handleTableClick = async (e) => {
-        if (!canEdit() || !activeRoomId) return;
-        const col = e.target.dataset.edit || e.target.dataset.del;
-        const id = e.target.dataset.id;
-        if (!col || !id) return;
-
-        if (e.target.dataset.edit) {
-          if (col === 'donations') {
-            const item = donations.find((x) => x.id === id);
-            if (!item) return;
-            editingChandaId = id;
-            el('dateInput').value = item.date || '';
-            el('yearInput').value = item.year || 2026;
-            el('nameInput').value = item.donorName || '';
-            el('phoneInput').value = item.phone || '';
-            el('amountInput').value = item.amount || '';
-            el('modeInput').value = item.mode || 'Online';
-            el('cancelChandaEditBtn').style.display = '';
-          } else {
-            const item = expenses.find((x) => x.id === id);
-            if (!item) return;
-            editingExpenseId = id;
-            el('expDateInput').value = item.date || '';
-            el('expYearInput').value = item.year || 2026;
-            el('expTitleInput').value = item.title || '';
-            el('expAmountInput').value = item.amount || '';
-            el('expModeInput').value = item.mode || 'Cash';
-            el('cancelExpenseEditBtn').style.display = '';
-          }
-        } else if (e.target.dataset.del) {
-          const ok = await openConfirm({
-            title: 'Delete Entry',
-            message: 'Kya aap is entry ko delete karna chahte hain?',
-            yesText: 'Delete',
-            isDanger: true
-          });
-          if (!ok) return;
-          await fs.deleteDoc(fs.doc(db, 'rooms', activeRoomId, col, id));
-        }
-      };
-      el('chandaBody').addEventListener('click', handleTableClick);
-      el('expenseBody').addEventListener('click', handleTableClick);
-
-      ['filterYear', 'filterFromDate', 'filterToDate'].forEach((id) => el(id).addEventListener('change', render));
-      el('clearFilterBtn').addEventListener('click', () => {
-        el('filterYear').value = 'ALL';
-        el('filterFromDate').value = '';
-        el('filterToDate').value = '';
-        render();
-      });
-
-      el('gateCommentForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        await postComment(el('gateCommentText').value, el('gateCommentName').value, 'global');
-        e.target.reset();
-      });
-      el('appCommentForm').addEventListener('submit', async (e) => {
-        e.preventDefault();
-        await postComment(el('appCommentText').value, el('appCommentName').value, 'room');
-        e.target.reset();
-      });
-
-      const handleCommentActions = async (e) => {
-        if (e.target.type === 'submit' && e.target.closest('.reply-form')) {
-          e.preventDefault();
-          const form = e.target.closest('.reply-form');
-          const id = form.dataset.cid;
-          const m = form.dataset.mode;
-          const text = form.querySelector('input[name="reply"]').value.trim();
-          if (!text) return;
-          const refDoc = (m === 'global' || !activeRoomId)
-            ? fs.doc(db, 'publicComments', id)
-            : fs.doc(db, 'rooms', activeRoomId, 'comments', id);
-          await fs.updateDoc(refDoc, {
-            replies: fs.arrayUnion({
-              author: currentUser?.displayName || 'Admin',
-              text,
-              date: todayIso()
-            })
-          });
-          form.reset();
-          return;
-        }
-        const delId = e.target.dataset.delC;
-        const mode = e.target.dataset.mode;
-        if (delId) {
-          const refDoc = (mode === 'global' || !activeRoomId)
-            ? fs.doc(db, 'publicComments', delId)
-            : fs.doc(db, 'rooms', activeRoomId, 'comments', delId);
-          await fs.deleteDoc(refDoc);
-        }
-      };
-      el('gateCommentsList').addEventListener('click', handleCommentActions);
-      el('gateCommentsList').addEventListener('submit', (e) => {
-        if (e.target.classList.contains('reply-form')) {
-          e.preventDefault();
-          e.target.querySelector('button[type="submit"]')?.click();
-        }
-      });
-      el('appCommentsList').addEventListener('click', handleCommentActions);
-      el('appCommentsList').addEventListener('submit', (e) => {
-        if (e.target.classList.contains('reply-form')) {
-          e.preventDefault();
-          e.target.querySelector('button[type="submit"]')?.click();
-        }
-      });
-    }
-
-    async function init() {
-      const [{ initializeApp }, authPkg, fsPkg] = await Promise.all([
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js'),
-        import('https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js')
-      ]);
-      authMod = authPkg;
-      fs = fsPkg;
-
-      const app = initializeApp(FIREBASE_CONFIG);
-      auth = authMod.getAuth(app);
-      db = fs.getFirestore(app);
-
-      el('dateInput').value = todayIso();
-      el('expDateInput').value = todayIso();
-      if (!localStorage.getItem(CONSENT_KEY)) el('consentBar').style.display = 'flex';
-
-      bindEvents();
-      initLiveViewCounter();
-
-      unsubGC = fs.onSnapshot(fs.collection(db, 'publicComments'), (s) => {
-        globalComments = s.docs.map((d) => ({ id: d.id, ...d.data() })).sort((a,b) => (b.createdAt||0) - (a.createdAt||0));
-        render();
-      });
-
-      authMod.onAuthStateChanged(auth, async (user) => {
-        currentUser = user;
-        hideBanner();
-        if (user) {
-          el('userStatus').textContent = 'Signed in';
-          el('loginBtn').style.display = 'none';
-          el('logoutBtn').style.display = '';
-          el('loginGate').style.display = 'none';
-          el('appShell').style.display = '';
-          await loadRoomsForUser(user);
-        } else {
-          stopRoomListeners();
-          activeRoom = null;
-          el('rolePill').style.display = 'none';
-          el('userStatus').textContent = 'Google Login Required';
-          el('loginBtn').style.display = '';
-          el('logoutBtn').style.display = 'none';
-          el('loginGate').style.display = '';
-          el('appShell').style.display = 'none';
-          render();
-        }
-      });
-    }
-
-    init().catch((err) => showBanner('Init error: ' + err.message, true));
+    });
   </script>
 </body>
 </html>
