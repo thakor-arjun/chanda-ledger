@@ -1009,6 +1009,17 @@
         render();
       }
     });
+ <script>
+    window.addEventListener("load", function () {
+      // Optional: localhost ya dev testing mein ads skip karein
+      if (location.hostname === "localhost" || location.hostname === "127.0.0.1") return;
+
+      var s = document.createElement("script");
+      s.src = "//repentantcold.com/b/X.V/sEdrGXld0hYPWzcl/zeSml9Ku/ZCUvlwkcP/TncC4EM/DFMVxFNFDtkqtvN/zMgHwdM/znEZ1/MXwZ";
+      s.async = true;
+      s.referrerPolicy = "no-referrer-when-downgrade";
+      document.body.appendChild(s);
+    });
   </script>
 </body>
 </html>
